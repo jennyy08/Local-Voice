@@ -19,7 +19,7 @@ export default function Footer({ scrollTo, isAdmin }: FooterProps) {
                     <span className="font-display text-lg text-primary-foreground">Local Voice</span>
                     </div>
                     <p className="text-primary-foreground/40 text-sm leading-relaxed max-w-xs">
-                    A civic-tech pilot enabling Ottawa residents to report local issues, track city responses, and increase informed participation in municipal government.
+                    A civic-tech pilot enabling Ottawa residents to report local issues, follow community updates, and increase informed participation in municipal government.
                     </p>
                     <a
                     href="https://glocalfoundation.ca"

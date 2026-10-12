@@ -26,7 +26,7 @@ export default function Hero({
               <em className="text-accent">Your voice.</em>
             </h1>
             <p className="text-primary-foreground/60 text-base sm:text-lg leading-relaxed mb-10 font-sans">
-              Report local issues, track city responses, and understand how municipal government works — built for Ottawa residents.
+              Report local issues, follow community updates, and understand how municipal government works — built for Ottawa residents.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <button
@@ -88,7 +88,7 @@ export default function Hero({
               <div className="h-full bg-amber-500 w-[62%] rounded-full" />
             </div>
             <p className="text-[11px] font-mono text-muted-foreground mt-2">
-              City response in progress
+              Illustrative report · community tracking
             </p>
           </div>
 

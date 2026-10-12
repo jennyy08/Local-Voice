@@ -1,4 +1,10 @@
-export const LEARN_SECTIONS = [
+import { OTTAWA_REPORT_LINK, type CivicLink } from './civicGuidance';
+
+type LearnSection = {
+  id: string; label: string; heading: string; body: string[];
+  stat: string; statLabel: string; sources?: CivicLink[];
+};
+export const LEARN_SECTIONS: LearnSection[] = [
   {
     id: "levels",
     label: "Levels of Gov",
@@ -28,10 +34,14 @@ export const LEARN_SECTIONS = [
     label: "After You Report",
     heading: "What Happens to Your Report?",
     body: [
-      "When you submit a 311 request or file through Local Voice, your report is assigned a service request number and routed to the relevant city department. Roads issues go to Public Works. Parks issues go to Recreation, Cultural and Facility Services.",
-      "The department reviews, prioritizes, and schedules a response. Straightforward repairs may be resolved within days. Complex issues involving infrastructure or safety may require a site visit and Council approval. Save your reference number so you can follow up and track progress.",
-      "For anything urgent or safety-related, always contact Ottawa 311 directly — Local Voice is a community awareness feed, not an official city reporting channel.",
+      "Posting on LocalVoice shares an issue with neighbours. It does not create a City of Ottawa service request, notify a city department, or assign a crew. Follow your report to see updates published by LocalVoice admins; those updates are community information, not official city responses.",
+      "To request a City service, choose the relevant option in Ottawa’s official reporting directory. Read that page’s instructions and submit through the City’s channel. Keep any confirmation or reference number the City gives you for follow-up. You do not need to post that number publicly on LocalVoice.",
+      "Be clear about what you are asking for. Repairing an existing item and requesting a change to a street are different tasks. For example, Ottawa screens and prioritizes neighbourhood traffic-calming study requests made through 311; requests for temporary traffic calming can go to your ward councillor. A popular LocalVoice post does not guarantee approval or determine the City’s work schedule.",
     ],
+    sources: [OTTAWA_REPORT_LINK, {
+      label: "Ottawa’s traffic-calming process",
+      href: "https://ottawa.ca/en/parking-roads-and-travel/traffic-services/traffic-calming/frequently-asked-questions",
+    }],
     stat: "311",
     statLabel: "the number to call for all non-emergency city services",
   },

@@ -1,23 +1,16 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import { X, Bookmark, BookmarkCheck, ThumbsUp, ImageOff, Share2 } from "lucide-react";
+import { useEffect, useState, useRef, type Dispatch, type SetStateAction } from "react";
+import { X, Bell, BellRing, ThumbsUp, ImageOff, Share2 } from "lucide-react";
 import { CATEGORY_CONFIG, STATUS_CONFIG } from "../../../data/constants";
 import { shareReport } from "../../../lib/share";
 
-type Issue = {
-  id: string;
-  category: string;
-  status: string;
-  title: string;
-  description: string;
-  date: string;
-  votes: number;
-  lat: number;
-  lng: number;
-  photo?: string;
-  authorUid?: string;
-};
+import type { Issue } from "../../../types/issue";
+import CivicNextSteps from "./CivicNextSteps";
+import ReportTimeline from "./ReportTimeline";
+import * as Dialog from "@radix-ui/react-dialog";
 
 type IssueModalProps = {
+  onLearn: () => void;
+  onTimelineRead: (id: string, revision: string) => void;
   modalIssue: Issue | null;
   setSelectedIssue: Dispatch<SetStateAction<Issue | null>>;
   savedIssueIds: string[];
@@ -32,6 +25,8 @@ type IssueModalProps = {
 
 export default function IssueModal ({
     modalIssue,
+    onTimelineRead,
+    onLearn,
     setSelectedIssue,
     savedIssueIds,
     toggleSavedIssue,
@@ -44,6 +39,7 @@ export default function IssueModal ({
 }: IssueModalProps) {
     const [photoFailed, setPhotoFailed] = useState(false);
     const [flagged, setFlagged] = useState(false);
+    const leavingForLearn = useRef(false);
 
 
     // Reset the broken-image state whenever a different report is opened,
@@ -59,13 +55,16 @@ export default function IssueModal ({
     const canDelete = !!handleDelete && (isAdmin || isOwnReport);
 
     return (
-        <div
-        className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-        onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedIssue(null);
-        }}
-        >
-        <div className="bg-card border border-border rounded-sm shadow-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto">
+        <Dialog.Root open onOpenChange={open => { if (!open) setSelectedIssue(null); }}>
+        <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[2000] bg-black/50 backdrop-blur-sm" />
+        <Dialog.Content
+          onCloseAutoFocus={event => {
+            if (leavingForLearn.current) { event.preventDefault(); onLearn(); return; }
+            const trigger = document.querySelector<HTMLElement>(`[data-report-id="${CSS.escape(modalIssue.id)}"]`);
+            if (trigger) { event.preventDefault(); trigger.focus(); }
+          }}
+          aria-describedby="report-description" className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[2001] bg-card border border-border rounded-sm shadow-2xl w-[calc(100%-2rem)] max-w-lg max-h-[85dvh] overflow-y-auto">
             {modalIssue.photo && !photoFailed && (
             <img
                 src={modalIssue.photo}
@@ -94,7 +93,7 @@ export default function IssueModal ({
                     {modalIssue.category}
                 </span>
                 {(() => {
-                    const statusCfg = STATUS_CONFIG[modalIssue.status];
+                    const statusCfg = STATUS_CONFIG[modalIssue.status] || STATUS_CONFIG.Open;
                     const StatusIcon = statusCfg.Icon;
                     return (
                     <span
@@ -117,13 +116,13 @@ export default function IssueModal ({
                 </button>
             </div>
 
-            <h3 className="font-display text-2xl text-foreground tracking-tight mb-3">
+            <Dialog.Title className="font-display text-2xl text-foreground tracking-tight mb-3">
                 {modalIssue.title}
-            </h3>
+            </Dialog.Title>
 
-            <p className="text-sm text-muted-foreground leading-relaxed mb-5">
+            <Dialog.Description id="report-description" className="text-sm text-muted-foreground leading-relaxed mb-5">
                 {modalIssue.description}
-            </p>
+            </Dialog.Description>
 
             <div className="grid grid-cols-2 gap-3 mb-5">
                 <div className="rounded-sm border border-border bg-secondary p-3">
@@ -139,7 +138,7 @@ export default function IssueModal ({
                 <div className="rounded-sm border border-border bg-secondary p-3 col-span-2">
                 <p className="font-mono text-[9px] text-muted-foreground uppercase tracking-widest mb-1">Location</p>
                 <p className="text-sm text-foreground font-mono">
-                    {modalIssue.lat.toFixed(5)}, {modalIssue.lng.toFixed(5)}
+                    {modalIssue.location || `${modalIssue.lat.toFixed(5)}, ${modalIssue.lng.toFixed(5)}`}
                 </p>
                 </div>
             </div>
@@ -148,14 +147,15 @@ export default function IssueModal ({
                 <button
                 type="button"
                 onClick={() => toggleSavedIssue(modalIssue.id)}
+                aria-pressed={savedIssueIds.includes(modalIssue.id)}
                 className={`flex-1 flex items-center justify-center gap-1.5 text-xs font-mono px-3 py-2.5 rounded-sm border transition-colors ${
                     savedIssueIds.includes(modalIssue.id)
                     ? "bg-accent/10 border-accent/30 text-accent"
                     : "border-border text-muted-foreground hover:border-foreground/20 hover:text-foreground"
                 }`}
                 >
-                {savedIssueIds.includes(modalIssue.id) ? <BookmarkCheck size={12} /> : <Bookmark size={12} />}
-                {savedIssueIds.includes(modalIssue.id) ? "Saved" : "Save"}
+                {savedIssueIds.includes(modalIssue.id) ? <BellRing size={12} /> : <Bell size={12} />}
+                {savedIssueIds.includes(modalIssue.id) ? "Following" : "Follow"}
                 </button>
                 <button
                 type="button"
@@ -178,6 +178,13 @@ export default function IssueModal ({
                 Share
                 </button>
             </div>
+
+            <p className="mt-3 text-xs text-muted-foreground">{savedIssueIds.includes(modalIssue.id) ? "Following in this browser. New updates will be highlighted in your Following list." : "Follow to see new updates when you return on this browser."}</p>
+            <CivicNextSteps category={modalIssue.category} status={modalIssue.status} onLearn={() => {
+              leavingForLearn.current = true;
+              setSelectedIssue(null);
+            }} />
+            <ReportTimeline issue={modalIssue} isAdmin={isAdmin} isFollowing={savedIssueIds.includes(modalIssue.id)} onRead={onTimelineRead} />
 
             <div className="mt-4 flex flex-col gap-2">
                 {handleFlag && (
@@ -205,7 +212,8 @@ export default function IssueModal ({
                 )}
             </div>
             </div>
-        </div>
-        </div>
+        </Dialog.Content>
+        </Dialog.Portal>
+        </Dialog.Root>
     );
 }

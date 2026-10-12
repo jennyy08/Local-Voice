@@ -42,6 +42,7 @@ import {
     OTTAWA_CENTER,
 } from "../data/constants";
 
+import { useFollowedReports } from "../hooks/useFollowedReports";
 import type { Issue } from "../types/issue";
 import Navbar from "./components/Navbar";
 import Hero from "./components/hero";
@@ -127,7 +128,8 @@ export default function App() {
   const [reportSubmitted, setReportSubmitted] = useState(false);
   const [votes, setVotes] = useState<Record<string, boolean>>({});
   const [darkMode, setDarkMode] = useState(false);
-  const [savedIssueIds, setSavedIssueIds] = useState<string[]>([]);
+  const following = useFollowedReports();
+  const savedIssueIds = following.ids;
   const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -185,7 +187,6 @@ export default function App() {
   useEffect(() => {
     const storedTheme = window.localStorage.getItem("localvoice-theme");
     const storedDraft = window.localStorage.getItem("localvoice-report-form");
-    const storedSaved = window.localStorage.getItem("localvoice-saved-issues");
 
     if (storedTheme) {
       setDarkMode(storedTheme === "dark");
@@ -198,14 +199,6 @@ export default function App() {
         setReportForm(JSON.parse(storedDraft));
       } catch {
         // Ignore invalid saved draft
-      }
-    }
-
-    if (storedSaved) {
-      try {
-        setSavedIssueIds(JSON.parse(storedSaved));
-      } catch {
-        // Ignore invalid saved issues
       }
     }
   }, []);
@@ -237,10 +230,6 @@ export default function App() {
   useEffect(() => {
     window.localStorage.setItem("localvoice-report-form", JSON.stringify(reportForm));
   }, [reportForm]);
-
-  useEffect(() => {
-    window.localStorage.setItem("localvoice-saved-issues", JSON.stringify(savedIssueIds));
-  }, [savedIssueIds]);
 
   useEffect(() => {
     try {
@@ -395,9 +384,7 @@ export default function App() {
   };
 
   const toggleSavedIssue = (id: string) => {
-    setSavedIssueIds((prev) =>
-      prev.includes(id) ? prev.filter((savedId) => savedId !== id) : [...prev, id]
-    );
+    following.toggle(id, following.followedReports.find(issue => issue.id === id) ?? issues.find(issue => issue.id === id));
   };
 
   const handleDelete = async (issueId: string) => {
@@ -533,6 +520,7 @@ export default function App() {
         lat: pin.lat,
         lng: pin.lng,
         description: reportForm.description.trim(),
+        location: reportForm.location.trim(),
         photo: photoUrl,
         createdAt: serverTimestamp(),
         authorUid: auth.currentUser?.uid ?? null
@@ -570,7 +558,7 @@ export default function App() {
   // just "which report is open," the actual data (like vote count) always
   // comes from the current `issues` list so it updates in real time.
   const modalIssue = selectedIssue
-    ? issues.find((i) => i.id === selectedIssue.id) ?? selectedIssue
+    ? following.followedReports.find((i) => i.id === selectedIssue.id) ?? issues.find((i) => i.id === selectedIssue.id) ?? selectedIssue
     : null;
 
   const issuesFiledCount = issues.length;
@@ -643,6 +631,12 @@ export default function App() {
         communitySupportsCount={communitySupportsCount}
         showSavedOnly={showSavedOnly}
         setShowSavedOnly={setShowSavedOnly}
+        followedReports={following.followedReports}
+        unreadIds={following.unreadIds}
+        followedLoading={following.loading}
+        followedError={following.error}
+        storageError={following.storageError}
+        unavailableIds={following.unavailableIds}
       />
 
       <LearnSection 
@@ -656,7 +650,17 @@ export default function App() {
       <Footer scrollTo={scrollTo} isAdmin={isAdmin} />
       
       <IssueModal
+        key={modalIssue?.id ?? 'closed'}
         modalIssue={modalIssue}
+        onTimelineRead={following.markRead}
+        onLearn={() => {
+          setLearnTab("report");
+          setActiveSection("learn");
+          requestAnimationFrame(() => {
+            document.getElementById("learn-heading")?.focus({ preventScroll: true });
+            document.getElementById("learn")?.scrollIntoView({ behavior: "smooth" });
+          });
+        }}
         setSelectedIssue={setSelectedIssue}
         savedIssueIds={savedIssueIds}
         toggleSavedIssue={toggleSavedIssue}

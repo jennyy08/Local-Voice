@@ -25,6 +25,8 @@ service cloud.firestore {
                     && request.resource.data.description.size() < 2000
                     && request.resource.data.lat is number
                     && request.resource.data.lng is number
+                    && request.resource.data.status == 'Open'
+                    && !request.resource.data.keys().hasAny(['lastUpdateId', 'updatedAt'])
                     && request.resource.data.authorUid == request.auth.uid;
 
       // Authenticated users can vote (+1 or -1) OR flag (+1), OR admins can edit anything
@@ -49,6 +51,28 @@ service cloud.firestore {
       allow delete: if request.auth != null
                     && (resource.data.authorUid == request.auth.uid
                         || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+
+      // Timeline events are public only while their parent report exists.
+      // Only LocalVoice admins can publish; events cannot be edited or deleted.
+      match /updates/{updateId} {
+        allow read: if exists(/databases/$(database)/documents/reports/$(reportId));
+        allow create: if request.auth != null
+                      && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+                      && exists(/databases/$(database)/documents/reports/$(reportId))
+                      && request.resource.data.keys().hasAll(['message', 'status', 'authorUid', 'source', 'createdAt'])
+                      && request.resource.data.keys().hasOnly(['message', 'status', 'authorUid', 'source', 'createdAt'])
+                      && request.resource.data.message is string
+                      && request.resource.data.message.size() > 0
+                      && request.resource.data.message.size() <= 1000
+                      && request.resource.data.status in ['Open', 'Pending', 'In Review', 'Resolved']
+                      && request.resource.data.authorUid == request.auth.uid
+                      && request.resource.data.source == 'localvoice_admin'
+                      && request.resource.data.createdAt == request.time
+                      && getAfter(/databases/$(database)/documents/reports/$(reportId)).data.lastUpdateId == updateId
+                      && getAfter(/databases/$(database)/documents/reports/$(reportId)).data.status == request.resource.data.status
+                      && getAfter(/databases/$(database)/documents/reports/$(reportId)).data.updatedAt == request.time;
+        allow update, delete: if false;
+      }
     }
   }
 }

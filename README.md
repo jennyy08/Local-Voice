@@ -73,3 +73,77 @@ firebase deploy --only firestore:rules,storage
 
 ## Inspiration
 This project was shaped around the idea of making civic participation feel approachable, useful, and local.
+
+## Report timelines and following
+
+Open a report to read its public timeline. **Follow** replaces Save and keeps the
+report in the Following view. Existing saved reports migrate automatically.
+A **New update** badge appears when a followed report has an unseen update;
+opening its loaded timeline marks that revision read. Votes do not trigger badges.
+Following and read state are saved in this browser, not in an account. Clearing
+browser storage removes them. This version does not send email or push notifications.
+Followed reports remain accessible even when they fall outside the newest 200 reports.
+
+Sign in with an existing LocalVoice admin account using **Admin** in the footer,
+open a report, and use **Publish a community update**. A message is required even
+when changing status. Updates are immutable public entries attributed to LocalVoice
+admins, saved atomically with the report status and notification revision. They are
+not official city responses and do not submit requests to 311. Existing reports
+show their creation date and explain when earlier status history is unavailable.
+Changes made directly in the Firebase console do not create timeline entries.
+
+### Deploy this feature
+
+Deploy the Firestore rules before publishing the frontend:
+
+```bash
+firebase deploy --only firestore:rules
+npm run build
+```
+
+Then deploy the frontend through the project's normal Vercel workflow. No new API
+key, Cloud Function, or Firestore composite index is required. The rules add
+`reports/{reportId}/updates/{updateId}`. Public reads require an existing parent;
+only existing admins can create events, and clients cannot edit/delete events.
+Deleting a report hides its events but does not recursively delete the subcollection.
+
+### Tests and isolated local preview
+
+Use Node 22.18+ (or Node 24) for the tests. Rules tests also require the Firebase CLI
+and Java 21+:
+
+```bash
+npm test
+npm run test:rules
+```
+
+For a preview that never uses production Firebase data, run these in separate
+terminals:
+
+```bash
+firebase emulators:start --project demo-localvoice --config firebase.emulators.json --only firestore,auth
+```
+
+```bash
+node tests/seed-demo.mjs
+VITE_USE_FIREBASE_EMULATORS=true npm run dev
+```
+
+The seed script creates example reports and an emulator-only admin:
+`admin@localvoice.test` / `local-demo-only`. Use it only in the local demo.
+This preview covers timelines/following/admin updates; uploads and AI moderation
+are not part of the demo. The emulator switch is ignored in production builds.
+
+## Civic guidance inside reports
+
+Each report includes **What can I do next?**, with curated guidance for Roads,
+Lighting, Waste, Parks, Graffiti, and Snow & Ice (plus a general fallback).
+Residents can open the relevant Ottawa reporting directory, expand preparation
+tips and a short civic explanation, or jump directly to **After You Report** in
+Learn. External links never submit or transmit the report. Resolved reports use
+wording that acknowledges their status.
+
+Maintain the category guidance and official URLs in `src/data/civicGuidance.ts`.
+Review the linked City pages before changing the reviewed date. Preparation tips
+are suggestions from LocalVoice, not official form requirements. This feature
+uses no AI calls, analytics, additional database writes, or new credentials.

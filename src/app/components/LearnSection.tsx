@@ -18,7 +18,7 @@ export default function LearnSection({
             <div className="max-w-6xl mx-auto">
             <div className="mb-10">
                 <span className="font-mono text-[10px] text-accent/80 tracking-[0.22em] uppercase">Civic Literacy</span>
-                <h2 className="font-display text-4xl sm:text-5xl text-primary-foreground mt-2 tracking-tight">
+                <h2 id="learn-heading" tabIndex={-1} className="scroll-mt-20 font-display text-4xl sm:text-5xl text-primary-foreground mt-2 tracking-tight">
                 Understand Your City
                 </h2>
                 <p className="text-primary-foreground/50 mt-3 max-w-xl text-sm leading-relaxed">
@@ -54,6 +54,10 @@ export default function LearnSection({
                     {para}
                     </p>
                 ))}
+                {activeLearn.sources && <div className="pt-3 border-t border-white/15">
+                  <p className="text-xs font-semibold text-primary-foreground mb-2">Check the official guidance</p>
+                  <ul className="space-y-2">{activeLearn.sources.map(source => <li key={source.href}><a href={source.href} target="_blank" rel="noopener noreferrer" className="text-sm text-primary-foreground underline underline-offset-4">{source.label}<span className="sr-only"> (opens in a new tab)</span></a></li>)}</ul>
+                </div>}
                 </div>
 
                 <div className="space-y-4">

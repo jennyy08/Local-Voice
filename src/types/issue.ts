@@ -11,4 +11,8 @@ export type Issue = {
   lng: number;
   description: string;
   photo?: string;
+  authorUid?: string;
+  createdAt?: { toDate: () => Date };
+  lastUpdateId?: string;
+  location?: string;
 };
