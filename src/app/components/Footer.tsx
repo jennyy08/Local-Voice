@@ -35,13 +35,14 @@ export default function Footer({ scrollTo, isAdmin }: FooterProps) {
                     <p className="font-mono text-[10px] text-accent/70 tracking-[0.2em] uppercase mb-4">Navigate</p>
                     <div className="space-y-2.5">
                     {NAV_LINKS.map((l) => (
-                        <button
+                        <a
                         key={l.id}
-                        onClick={() => scrollTo(l.id)}
+                        href={l.id === "learn" ? "/learn" : l.id === "home" ? "/" : `/#${l.id}`}
+                        onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); scrollTo(l.id); } }}
                         className="block text-sm text-primary-foreground/40 hover:text-primary-foreground/80 transition-colors"
                         >
                         {l.label}
-                        </button>
+                        </a>
                     ))}
                     </div>
                 </div>
@@ -53,8 +54,8 @@ export default function Footer({ scrollTo, isAdmin }: FooterProps) {
                         { label: "ottawa.ca / 311", href: "https://ottawa.ca/en/3-1-1" },
                         { label: "Ottawa Ward Finder", href: "https://ottawa.ca/en/city-hall/council-committees-and-boards/how-city-government-works/find-your-ward-and-councillor" },
                         { label: "City Council Calendar", href: "https://ottawa.ca/en/city-hall/council-committees-and-boards/agendas-minutes-and-videos/meetings-agendas-and-minutes" },
-                        { label: "Budget Consultations", href: "https://ottawa.ca/en/city-hall/council-committees-and-boards/agendas-minutes-and-videos/meetings-agendas-and-minutes" },
-                        { label: "Public Delegations", href: "https://ottawa.ca/en/city-hall/city-manager-administration-and-policies/policies/administrative-policies/delegation-powers-policy" },
+                        { label: "Budget Consultations", href: "https://ottawa.ca/en/city-hall/budget-finance-and-corporate-planning" },
+                        { label: "Public Delegations", href: "https://ottawa.ca/en/city-hall/council-committees-and-boards/get-involved-local-government/how-participate-council-and-committee-proceedings" },
                     ].map((resource) => (
                         <a
                         key={resource.label}

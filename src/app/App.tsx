@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ChangeEvent } from "react";
+import { useEffect, useState, useRef, type FormEvent, type ChangeEvent } from "react";
 import L from "leaflet";
 //@ts-ignore
 import "leaflet/dist/leaflet.css";
@@ -33,7 +33,8 @@ import {
 } from "lucide-react";
 
 import { CONTACTS } from "../data/contacts";
-import { LEARN_SECTIONS } from "../data/learnSections";
+import { usePageNavigation } from "../hooks/usePageNavigation";
+import LearnPage from "./components/LearnPage";
 import { SEED_ISSUES } from "../data/seedIssues";
 import {
     CATEGORY_CONFIG,
@@ -113,11 +114,12 @@ function MapClickHandler({ onMapClick }: { onMapClick: (lat: number, lng: number
 // ── App ───────────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [activeSection, setActiveSection] = useState("home");
+  const page = usePageNavigation();
+  const requestedLocation = useRef(false);
+  const [activeSection, setActiveSection] = useState(page.isLearn ? "learn" : "home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [filterCategory, setFilterCategory] = useState("All");
   const [filterStatus, setFilterStatus] = useState("All");
-  const [learnTab, setLearnTab] = useState("council");
   const [contactSearch, setContactSearch] = useState("");
   const [reportForm, setReportForm] = useState({
     title: "",
@@ -203,9 +205,11 @@ export default function App() {
     }
   }, []);
 
-  // Ask for the resident's location once on load so the map opens centered on them.
+  // Ask once when the reporting page is first opened, not while reading Learn.
   // Falls back to the Ottawa city-wide center if permission is denied or unavailable.
   useEffect(() => {
+    if (page.isLearn || requestedLocation.current) return;
+    requestedLocation.current = true;
     if (!navigator.geolocation) {
       setLocatingUser(false);
       return;
@@ -220,7 +224,7 @@ export default function App() {
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
-  }, []);
+  }, [page.isLearn]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
@@ -319,11 +323,36 @@ export default function App() {
     };
   }, [selectedIssue]);
 
-  const scrollTo = (id: string) => {
-    setActiveSection(id);
+  const navigate = (href: string) => {
     setMenuOpen(false);
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    if (href === page.url) {
+      if (page.hash) document.getElementById(page.hash)?.scrollIntoView({ behavior: "instant" });
+      else window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    page.navigate(href);
   };
+  const scrollTo = (id: string) => {
+    navigate(id === "learn" ? "/learn" : id === "home" ? "/" : `/#${id}`);
+    if (!page.isLearn && id !== "learn") {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+  useEffect(() => {
+    setActiveSection(page.isLearn ? "learn" : page.hash || "home");
+    setMenuOpen(false);
+    document.title = page.isLearn ? "Learn about Ottawa | Local Voice" : "Local Voice | Ottawa";
+    const frame = requestAnimationFrame(() => {
+      if (page.isLearn) {
+        const heading = document.getElementById(page.hash === "guide" ? "guide-heading" : "learn-heading");
+        heading?.focus({ preventScroll: true });
+        if (page.hash === "guide") document.getElementById("guide")?.scrollIntoView({ behavior: "instant" });
+        else window.scrollTo({ top: 0, behavior: "instant" });
+      } else if (page.hash) {
+        document.getElementById(page.hash)?.scrollIntoView({ behavior: "instant" });
+      } else window.scrollTo({ top: 0, behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [page.url]);
 
   // Supports a report for everyone (real Firestore write, not just local
   // state). Uses increment() so concurrent votes from different visitors
@@ -551,7 +580,6 @@ export default function App() {
       c.role.toLowerCase().includes(contactSearch.toLowerCase())
   );
 
-  const activeLearn = LEARN_SECTIONS.find((s) => s.id === learnTab)!;
   const mapCenter = userLocation ?? OTTAWA_CENTER;
 
   // Keep the modal in sync with the live Firestore feed — selectedIssue is
@@ -579,6 +607,7 @@ export default function App() {
         setDarkMode={setDarkMode}
         scrollTo={scrollTo}
       />
+      {page.isLearn ? <LearnPage topicId={page.topic} navigate={navigate} /> : <>
       <Hero
         scrollTo={scrollTo}
         issuesFiledCount={issuesFiledCount}
@@ -639,28 +668,18 @@ export default function App() {
         unavailableIds={following.unavailableIds}
       />
 
-      <LearnSection 
-        learnTab={learnTab}
-        setLearnTab={setLearnTab}
-        activeLearn={activeLearn}
-      />
+      <LearnSection navigate={navigate} />
 
       <Directory contactSearch={contactSearch} setContactSearch={setContactSearch} visibleContacts={visibleContacts} />
       
+      </>}
       <Footer scrollTo={scrollTo} isAdmin={isAdmin} />
       
       <IssueModal
         key={modalIssue?.id ?? 'closed'}
         modalIssue={modalIssue}
         onTimelineRead={following.markRead}
-        onLearn={() => {
-          setLearnTab("report");
-          setActiveSection("learn");
-          requestAnimationFrame(() => {
-            document.getElementById("learn-heading")?.focus({ preventScroll: true });
-            document.getElementById("learn")?.scrollIntoView({ behavior: "smooth" });
-          });
-        }}
+        onLearn={() => navigate("/learn?topic=report")}
         setSelectedIssue={setSelectedIssue}
         savedIssueIds={savedIssueIds}
         toggleSavedIssue={toggleSavedIssue}

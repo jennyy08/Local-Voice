@@ -31,9 +31,11 @@ export default function Navbar({
 
         <div className="hidden md:flex items-center gap-0.5">
           {NAV_LINKS.map((l) => (
-            <button
+            <a
               key={l.id}
-              onClick={() => scrollTo(l.id)}
+              href={l.id === "learn" ? "/learn" : l.id === "home" ? "/" : `/#${l.id}`}
+              aria-current={activeSection === l.id ? "page" : undefined}
+              onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); scrollTo(l.id); } }}
               className={`px-4 py-2 text-xs font-mono tracking-widest uppercase transition-colors rounded-sm ${
                 activeSection === l.id
                   ? "bg-accent/15 text-accent"
@@ -41,7 +43,7 @@ export default function Navbar({
               }`}
             >
               {l.label}
-            </button>
+            </a>
           ))}
           <button
             type="button"
@@ -67,6 +69,7 @@ export default function Navbar({
             className="text-primary-foreground/70 hover:text-primary-foreground p-1"
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label="Toggle navigation menu"
+            aria-expanded={menuOpen}
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -76,13 +79,15 @@ export default function Navbar({
       {menuOpen && (
         <div className="md:hidden bg-primary border-t border-white/10 px-4 py-2 pb-4 space-y-0.5">
           {NAV_LINKS.map((l) => (
-            <button
+            <a
               key={l.id}
-              onClick={() => scrollTo(l.id)}
+              href={l.id === "learn" ? "/learn" : l.id === "home" ? "/" : `/#${l.id}`}
+              aria-current={activeSection === l.id ? "page" : undefined}
+              onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); scrollTo(l.id); } }}
               className="block w-full text-left px-3 py-3 text-xs font-mono tracking-widest uppercase text-primary-foreground/60 hover:text-primary-foreground transition-colors border-b border-white/5 last:border-0"
             >
               {l.label}
-            </button>
+            </a>
           ))}
         </div>
       )}

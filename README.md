@@ -147,3 +147,18 @@ Maintain the category guidance and official URLs in `src/data/civicGuidance.ts`.
 Review the linked City pages before changing the reviewed date. Preparation tips
 are suggestions from LocalVoice, not official form requirements. This feature
 uses no AI calls, analytics, additional database writes, or new credentials.
+
+## Ottawa Learn page
+
+`/learn` is a public civic literacy page linked from the header and homepage.
+Topics have shareable URLs, for example `/learn?topic=participate`; browser Back
+and direct loads are supported by the existing Vercel SPA rewrite. Report guidance
+opens `/learn?topic=report`. No additional Firebase deployment is needed for Learn.
+
+Content and official sources live in `src/data/learnSections.ts`. The displayed
+review date is an editorial date: update it only after checking the sources again.
+The October 12, 2026 review covered Ottawa’s 311 directory and tracking, ward finder,
+committee participation instructions, Engage Ottawa, budget basics and the budget
+guide, plus Canada.ca’s government responsibilities overview. Budget guide references
+use explanatory material, not draft spending figures. Recheck procedural deadlines
+and links when updating a lesson.
