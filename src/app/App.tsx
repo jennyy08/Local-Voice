@@ -112,7 +112,7 @@ function MapClickHandler({ onMapClick }: { onMapClick: (lat: number, lng: number
 
 export default function App() {
   const page = usePageNavigation();
-  const requestedLocation = useRef(false);
+  const [searchCenter, setSearchCenter] = useState<[number, number] | null>(null);
   const [activeSection, setActiveSection] = useState(page.isLearn ? "learn" : "home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [filterCategory, setFilterCategory] = useState("All");
@@ -142,7 +142,7 @@ export default function App() {
 
   // Real map state: user's live location, and the draft pin they drop to report a new issue.
   const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
-  const [locatingUser, setLocatingUser] = useState(true);
+  const [locatingUser, setLocatingUser] = useState(false);
   const [draftPin, setDraftPin] = useState<{ lat: number; lng: number } | null>(null);
 
   // Detail modal: which report (if any) is currently expanded for a closer look.
@@ -206,26 +206,26 @@ export default function App() {
     }
   }, []);
 
-  // Ask once when the reporting page is first opened, not while reading Learn.
-  // Falls back to the Ottawa city-wide center if permission is denied or unavailable.
-  useEffect(() => {
-    if (page.isLearn || requestedLocation.current) return;
-    requestedLocation.current = true;
+  // Device location only moves the map. It never becomes a public pin.
+  const locateUser = () => {
     if (!navigator.geolocation) {
-      setLocatingUser(false);
+      toast.error("Location is unavailable. Search an address or drop a pin.");
       return;
     }
+    setLocatingUser(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setUserLocation([pos.coords.latitude, pos.coords.longitude]);
+        setSearchCenter(null);
         setLocatingUser(false);
       },
       () => {
         setLocatingUser(false);
+        toast.error("Couldn’t find your location. Search an address or drop a pin.");
       },
-      { enableHighAccuracy: true, timeout: 8000 }
+      { timeout: 8000 }
     );
-  }, [page.isLearn]);
+  };
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
@@ -387,9 +387,20 @@ export default function App() {
 
   // Called when a resident clicks anywhere on the map: drops a draft pin and
   // reverse-geocodes it into a readable address for the report form.
+  const [confirmedPin, setConfirmedPin] = useState(false);
   const pinRevision = useRef(0);
+  const chooseAddress = ({ lat, lng, address }: { lat: number; lng: number; address: string }) => {
+    pinRevision.current++;
+    setConfirmedPin(false);
+    setDraftPin({ lat, lng });
+    setSearchCenter([lat, lng]);
+    setReportForm(p => ({ ...p, location: address }));
+    setSubmitError(null);
+  };
   const handleMapClick = (lat: number, lng: number) => {
     const revision = ++pinRevision.current;
+    setConfirmedPin(false);
+    setSubmitError(null);
     setDraftPin({ lat, lng });
     setReportForm((p) => ({ ...p, location: "Locating address…" }));
 
@@ -446,8 +457,8 @@ export default function App() {
   const handleReport = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    if (!draftPin || reportForm.location === "Locating address…") {
-      setSubmitError("Drop a pin on the issue location and wait for the address before posting.");
+    if (!draftPin || !confirmedPin || reportForm.location === "Locating address…") {
+      setSubmitError("Choose the issue location and confirm the public pin before posting.");
       return;
     }
     setSubmitting(true);
@@ -458,6 +469,7 @@ export default function App() {
       setReportForm({ title: "", category: "Roads", description: "", location: "" });
       pinRevision.current++;
       setDraftPin(null);
+      setConfirmedPin(false);
       setPhotoFile(null);
       setPhotoDataUrl(null);
     } catch (err) {
@@ -477,7 +489,7 @@ export default function App() {
       c.role.toLowerCase().includes(contactSearch.toLowerCase())
   );
 
-  const mapCenter = userLocation ?? OTTAWA_CENTER;
+  const mapCenter = searchCenter ?? userLocation ?? OTTAWA_CENTER;
 
   // Keep the modal in sync with the live Firestore feed — selectedIssue is
   // just "which report is open," the actual data (like vote count) always
@@ -534,6 +546,10 @@ export default function App() {
           submitError={submitError}
           reportForm={reportForm}
           setReportForm={setReportForm}
+          chooseAddress={chooseAddress}
+          locateUser={locateUser}
+          confirmedPin={confirmedPin}
+          setConfirmedPin={setConfirmedPin}
           handleReport={handleReport}
           photoDataUrl={photoDataUrl}
           setPhotoFile={setPhotoFile}

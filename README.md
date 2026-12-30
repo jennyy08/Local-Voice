@@ -176,3 +176,17 @@ Publish the new rules and frontend in the same maintenance window as report
 submission. Older clients cannot change counters on their own. Existing totals
 are retained as a baseline. Previous activity had no trusted individual records,
 so old votes cannot be withdrawn and previous supporters may support again.
+
+
+## Finding City services before posting
+
+The map starts in Ottawa. Device location is optional and only centres the map.
+Search sends the entered street address to the City’s address locator on demand.
+Selecting a match sets a draft pin. Map clicks use OpenStreetMap Nominatim to
+suggest a label. Changing the pin or label clears public confirmation. The City
+ward lookup sends the selected coordinates to Ottawa only on request. Residents
+can open the category-specific City service and councillor links without posting.
+These links do not file a 311 ticket.
+
+The submission function targets Node 22. Run `npm ci --prefix functions` and
+`npm test --prefix functions` before releasing the runtime change.
