@@ -132,8 +132,29 @@ VITE_USE_FIREBASE_EMULATORS=true npm run dev
 
 The seed script creates example reports and an emulator-only admin:
 `admin@localvoice.test` / `local-demo-only`. Use it only in the local demo.
-This preview covers timelines/following/admin updates; uploads and AI moderation
-are not part of the demo. The emulator switch is ignored in production builds.
+This preview supports reading and admin updates. To submit in demo mode, start
+the Functions and Storage emulators too. Demo mode always selects the loopback
+function URL, even if a production URL is configured. Production builds ignore
+the emulator switch.
+
+### Private report submission test
+
+Use Node 22, Firebase CLI and Java 21 with dependencies installed in both the
+root and `functions/`. Stop other local Firebase emulators before running this
+test. Provide an authorized moderation credential via the Functions emulator's
+ignored `functions/.secret.local` file (variable `OPENAI_MOD_KEY`). Keep this
+file private and remove it after testing. The test uses synthetic text and a
+generated crossing image, including a threatening fixture to verify rejection.
+It calls the real moderation service and keeps Auth, Firestore, Functions and
+Storage on localhost in the disposable `demo-localvoice` project.
+
+```bash
+LOCALVOICE_LIVE_MODERATION_TEST=true npm run test:submission
+```
+
+The suite verifies anonymous sign-in, rules, rejection without publication,
+the signed-out live feed, image retrieval and EXIF removal, and concurrent
+submissions at the daily limit. It expects an empty, unseeded emulator suite.
 
 ## Civic guidance inside reports
 

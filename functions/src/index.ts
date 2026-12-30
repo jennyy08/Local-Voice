@@ -1,5 +1,7 @@
 import { onRequest } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
+import { FieldValue } from "firebase-admin/firestore";
+import { getDownloadURL } from "firebase-admin/storage";
 import { randomUUID } from "node:crypto";
 import { ReportError, reviewReport } from "./reports";
 
@@ -43,32 +45,44 @@ export const moderateContent = onRequest(
       await checkQuota(uid, day);
       const { report, photo } = await reviewReport(req.body);
       const ref = db.collection("reports").doc();
-      let url: string | null = null;
-      if (photo) {
-        const file = admin.storage().bucket().file("reports/" + ref.id + ".jpg");
-        const token = randomUUID();
-        await file.save(photo, {
-          resumable: false,
-          metadata: { contentType: "image/jpeg", metadata: { firebaseStorageDownloadTokens: token } },
-        });
-        url = "https://firebasestorage.googleapis.com/v0/b/" + file.bucket.name +
-          "/o/" + encodeURIComponent(file.name) + "?alt=media&token=" + token;
-      }
-      const stats = db.collection("userStats").doc(uid);
-      await db.runTransaction(async tx => {
-        const current = (await tx.get(stats)).data();
-        if (current?.date !== day || current.count >= 3) {
-          throw new ReportError(429, "Daily limit reached. Please try again tomorrow.");
+      const file = photo ? admin.storage().bucket().file("reports/" + ref.id + ".jpg") : null;
+      try {
+        let url: string | null = null;
+        if (photo && file) {
+          const token = randomUUID();
+          await file.save(photo, {
+            resumable: false,
+            metadata: { contentType: "image/jpeg", metadata: { firebaseStorageDownloadTokens: token } },
+          });
+          url = await getDownloadURL(file);
         }
-        tx.update(stats, { count: current.count + 1 });
-        tx.create(ref, {
-          ...report, status: "Open", votes: 0, photo: url, authorUid: uid,
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
-          date: new Date().toLocaleDateString("en-US", {
-            timeZone: "America/Toronto", month: "short", day: "numeric", year: "numeric",
-          }),
+        const stats = db.collection("userStats").doc(uid);
+        await db.runTransaction(async tx => {
+          const current = (await tx.get(stats)).data();
+          if (current?.date !== day || current.count >= 3) {
+            throw new ReportError(429, "Daily limit reached. Please try again tomorrow.");
+          }
+          tx.update(stats, { count: current.count + 1 });
+          tx.create(ref, {
+            ...report, status: "Open", votes: 0, photo: url, authorUid: uid,
+            createdAt: FieldValue.serverTimestamp(),
+            date: new Date().toLocaleDateString("en-US", {
+              timeZone: "America/Toronto", month: "short", day: "numeric", year: "numeric",
+            }),
+          });
         });
-      });
+      } catch (failure) {
+        // A commit can succeed even if the client lost its acknowledgement.
+        // Keep the image if the report exists or Firestore cannot confirm its absence.
+        if (file) {
+          try {
+            if (!(await ref.get()).exists) await file.delete({ ignoreNotFound: true });
+          } catch {
+            console.error("Could not verify report photo cleanup", ref.id);
+          }
+        }
+        throw failure;
+      }
       res.status(201).json({ reportId: ref.id });
     } catch (error) {
       if (error instanceof ReportError) {

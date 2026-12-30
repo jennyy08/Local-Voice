@@ -1,6 +1,9 @@
-import { auth } from "./firebase";
+import { auth, useEmulators } from "./firebase";
 
-const endpoint = import.meta.env.VITE_MODERATION_FUNCTION_URL;
+// A demo session must never fall through to the production function.
+const endpoint = useEmulators
+  ? "http://127.0.0.1:5001/demo-localvoice/us-central1/moderateContent"
+  : import.meta.env.VITE_MODERATION_FUNCTION_URL;
 
 function readPhoto(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -16,7 +19,7 @@ export async function submitReport(
   pin: { lat: number; lng: number },
   photo: File | null,
 ) {
-  if (!endpoint || (import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === "true")) {
+  if (!endpoint) {
     throw new Error("Report submission is unavailable here. Your draft is saved in this browser.");
   }
   const user = auth.currentUser;
