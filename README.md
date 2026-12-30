@@ -43,27 +43,28 @@ LocalVoice is a civic-tech web app for Ottawa residents to report local issues, 
 
 ## Deploying Cloud Functions
 
-The moderation function lives in `functions/` and requires Node 20.
+Report publication runs in the existing HTTP function, `moderateContent`.
+Configure the Firebase secret `OPENAI_MOD_KEY` before deploying and verify
+`VITE_MODERATION_FUNCTION_URL` points to that function. Run `npm ci` in
+`functions/`, then run `npm test --prefix functions` from the project root.
+Run `npm test`, `npm run test:rules` and `npm run build` before release.
 
-```bash
-cd functions
-npm install
-npm run build
-cd ..
-firebase deploy --only functions
-```
+Coordinate the release in a submission maintenance window. Compare console rules
+with the local files first and preserve any unrelated live changes. Deploy the
+Firestore and Storage rules first, then the rebuilt function, then the Vercel
+frontend. Older clients cannot submit once the rules change. Refresh the page
+after release. If moderation is unavailable, keep the rules in place.
 
-Set the OpenAI API key as a Firebase secret (never stored in code):
-```bash
-firebase functions:secrets:set OPENAI_MOD_KEY
-```
-
-## Security
-- OpenAI API key stored server-side via Firebase Secrets
-- Cloud Function verifies Firebase ID tokens before processing
-- Firestore rules enforce authentication for all writes
-- Storage rules restrict uploads to image files only (max 10MB)
-- Rate limiting prevents spam (3 reports/day per user)
+## Report publication
+- The server verifies Firebase ID tokens, including guest tokens. Only the
+  function creates reports and writes photos. The client waits for a 201 with a report ID.
+- New reports require an explicit public map pin. The function sends title,
+  description, location text and optional re-encoded photo for moderation.
+  Rejected or unavailable checks leave the draft on the device. No review queue.
+- JPEG, PNG and WebP input is limited to 5 MiB. The server strips metadata
+  and checks the same JPEG it publishes. Existing images are still readable.
+- Daily limits apply per Firebase UID (3 publications, 15 attempts, UTC).
+  Anonymous IDs do not establish unique people.
 
 ## Deploying Rules
 
@@ -162,3 +163,16 @@ committee participation instructions, Engage Ottawa, budget basics and the budge
 guide, plus Canada.ca’s government responsibilities overview. Budget guide references
 use explanatory material, not draft spending figures. Recheck procedural deadlines
 and links when updating a lesson.
+
+## Resident support and flags
+
+Each Firebase UID can support a report once, withdraw that support, and flag
+the post once. Private records under `residents/{uid}/support/{reportId}` and
+`residents/{uid}/flags/{reportId}` change atomically with their public counters.
+A new anonymous identity has its own history. Treat totals as activity, not
+verified counts of distinct people.
+
+Publish the new rules and frontend in the same maintenance window as report
+submission. Older clients cannot change counters on their own. Existing totals
+are retained as a baseline. Previous activity had no trusted individual records,
+so old votes cannot be withdrawn and previous supporters may support again.

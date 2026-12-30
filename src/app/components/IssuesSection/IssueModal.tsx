@@ -20,6 +20,7 @@ type IssueModalProps = {
   isAdmin?: boolean;
   handleDelete?: (issueId: string) => void;
   currentUserUid?: string;
+  flagged: boolean;
   handleFlag?: (issue: Issue) => void | Promise<void>;
 };
 
@@ -35,10 +36,10 @@ export default function IssueModal ({
     isAdmin,
     handleDelete,
     currentUserUid,
+    flagged,
     handleFlag,
 }: IssueModalProps) {
     const [photoFailed, setPhotoFailed] = useState(false);
-    const [flagged, setFlagged] = useState(false);
     const leavingForLearn = useRef(false);
 
 
@@ -190,10 +191,7 @@ export default function IssueModal ({
                 {handleFlag && (
                     <button
                     type="button"
-                    onClick={async () => {
-                        await handleFlag(modalIssue);
-                        setFlagged(true);
-                    }}
+                    onClick={() => handleFlag(modalIssue)}
                     disabled={flagged}
                     className="text-[10px] font-mono text-muted-foreground/50 hover:text-red-500 transition-colors disabled:opacity-40"
                     >

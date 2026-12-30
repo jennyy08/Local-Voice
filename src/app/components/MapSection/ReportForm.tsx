@@ -44,7 +44,7 @@ export default function ReportForm({
         Community Awareness Feed
       </p>
       <p className="mb-5 text-xs text-muted-foreground leading-relaxed">
-        Click a location on the map to auto-fill it below, or type it manually. Your draft is saved locally while you type; submitted reports are shared with everyone.
+        Pin the issue on the map. The pin and address will be public. Your draft is saved locally while you type; submitted reports are shared with everyone.
       </p>
 
       {reportSubmitted ? (
@@ -105,7 +105,7 @@ export default function ReportForm({
               <input
                 value={reportForm.location}
                 onChange={(e) => setReportForm((p) => ({ ...p, location: e.target.value }))}
-                placeholder="Click the map, or type it here"
+                placeholder="Choose a spot on the map"
                 className="w-full px-3 py-2.5 bg-secondary border border-border rounded-sm text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent"
                 required
               />
@@ -152,12 +152,13 @@ export default function ReportForm({
             ) : (
               <label className="flex items-center gap-3 border-2 border-dashed border-border rounded-sm p-3 cursor-pointer hover:border-accent/40 transition-colors group">
                 <Camera size={16} className="text-muted-foreground group-hover:text-accent transition-colors flex-shrink-0" />
-                <span className="text-sm text-muted-foreground">Upload a photo of the issue</span>
-                <input type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
+                <span className="text-sm text-muted-foreground">JPEG, PNG or WebP up to 5 MB. Avoid faces and plates.</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,.heic" className="hidden" onChange={handlePhotoChange} />
               </label>
             )}
           </div>
 
+          <p className="text-xs text-muted-foreground">We send the title, description, location text and optional photo to OpenAI for review before publishing.</p>
           {submitError && (
             <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-sm px-3 py-2">
               {submitError}
@@ -166,7 +167,7 @@ export default function ReportForm({
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || convertingPhoto}
             className="w-full bg-accent text-primary font-semibold py-3 rounded-sm flex items-center justify-center gap-2 hover:bg-accent/90 transition-all duration-200 hover:-translate-y-0.5 text-sm mt-1 disabled:opacity-60 disabled:hover:translate-y-0"
           >
             <MapPin size={15} />

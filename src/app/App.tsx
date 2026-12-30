@@ -5,27 +5,25 @@ import "leaflet/dist/leaflet.css";
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
 import {
   collection,
-  addDoc,
   onSnapshot,
   query,
   orderBy,
-  serverTimestamp,
   limit as fsLimit,
   doc,
   getDoc,
-  setDoc,
   deleteDoc,
-  runTransaction,
+  writeBatch,
+  increment,
+  serverTimestamp,
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import heic2any from "heic2any";
 
 import { onAuthStateChanged, signInAnonymously, type User } from "firebase/auth";
 
-import { Toaster } from "sonner";
+import { Toaster, toast } from "sonner";
 
-import { db, storage, auth } from "../lib/firebase";
-import { moderateContent } from "../lib/moderation";
+import { db, auth } from "../lib/firebase";
+import { submitReport } from "../lib/moderation";
 import {
   MapPin, Camera, Phone, BookOpen, Search, Menu, X,
   Mail, CheckCircle, Clock, AlertCircle, ChevronRight,
@@ -35,7 +33,6 @@ import {
 import { CONTACTS } from "../data/contacts";
 import { usePageNavigation } from "../hooks/usePageNavigation";
 import LearnPage from "./components/LearnPage";
-import { SEED_ISSUES } from "../data/seedIssues";
 import {
     CATEGORY_CONFIG,
     STATUS_CONFIG,
@@ -129,6 +126,8 @@ export default function App() {
   });
   const [reportSubmitted, setReportSubmitted] = useState(false);
   const [votes, setVotes] = useState<Record<string, boolean>>({});
+  const [flags, setFlags] = useState<Record<string, boolean>>({});
+  const pendingReactions = useRef(new Set<string>());
   const [darkMode, setDarkMode] = useState(false);
   const following = useFollowedReports();
   const savedIssueIds = following.ids;
@@ -166,6 +165,8 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
+        setCurrentUser(null);
+        setIsAdmin(false);
         // No one signed in yet (first visit) — sign them in anonymously,
         // invisibly, so every visitor has a stable uid without any UI.
         await signInAnonymously(auth);
@@ -235,45 +236,31 @@ export default function App() {
     window.localStorage.setItem("localvoice-report-form", JSON.stringify(reportForm));
   }, [reportForm]);
 
+  // Follow only this account's private markers, including changes in other tabs.
   useEffect(() => {
-    try {
-      const storedVotes = window.localStorage.getItem("localvoice-votes");
-      if (storedVotes) {
-        setVotes(JSON.parse(storedVotes));
-      }
-    } catch {
-      // Ignore invalid saved vote state
-    }
-  }, []);
-
-  useEffect(() => {
-    window.localStorage.setItem("localvoice-votes", JSON.stringify(votes));
-  }, [votes]);
+    setVotes({});
+    setFlags({});
+    if (!currentUser) return;
+    const watch = (kind: "support" | "flags", update: (values: Record<string, boolean>) => void) =>
+      onSnapshot(collection(db, "residents", currentUser.uid, kind), snapshot => {
+        update(Object.fromEntries(snapshot.docs.map(marker => [marker.id, true])));
+      }, () => toast.error("Couldn't load your activity. Refresh to try again."));
+    const stopVotes = watch("support", setVotes);
+    const stopFlags = watch("flags", setFlags);
+    return () => {
+      stopVotes();
+      stopFlags();
+    };
+  }, [currentUser]);
 
   // Subscribe to the shared "reports" collection in Firestore so every
-  // visitor sees the same live feed. Falls back to seeding the pilot data
-  // once, the very first time the collection is empty (e.g. a fresh
-  // Firebase project) so the app isn't blank on first launch.
+  // visitor sees the same live feed. Only the server creates reports.
   useEffect(() => {
     const reportsQuery = query(collection(db, "reports"), orderBy("createdAt", "desc"), fsLimit(200));
 
     const unsubscribe = onSnapshot(
       reportsQuery,
-      async (snapshot) => {
-        if (snapshot.empty && !window.localStorage.getItem("localvoice-seeded")) {
-          window.localStorage.setItem("localvoice-seeded", "true");
-          try {
-            await Promise.all(
-              SEED_ISSUES.map((seed) =>
-                addDoc(collection(db, "reports"), { ...seed, createdAt: serverTimestamp() })
-              )
-            );
-          } catch (err) {
-            console.error("Failed to seed initial reports:", err);
-          }
-          return; // the seed writes will trigger another snapshot with real data
-        }
-
+      (snapshot) => {
         const live: Issue[] = snapshot.docs.map((doc) => {
           const data = doc.data() as Omit<Issue, "id">;
           return { id: doc.id, ...data };
@@ -354,63 +341,36 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, [page.url]);
 
-  // Supports a report for everyone (real Firestore write, not just local
-  // state). Uses increment() so concurrent votes from different visitors
-  // don't clobber each other. Each browser can only support a given report
-  // once per session — this isn't real per-user auth, just a lightweight
-  // guard against accidental double-clicks/spam for a pilot.
-  const handleVote = async (issue: Issue) => {
-    const alreadySupported = !!votes[issue.id];
-    const nextSupported = !alreadySupported;
-
-    setVotes((prev) => ({ ...prev, [issue.id]: nextSupported }));
-
+  const changeReaction = async (id: string, kind: "support" | "flags") => {
+    if (!currentUser || currentUser.uid !== auth.currentUser?.uid) {
+      toast.error("Please wait for sign-in and try again.");
+      return;
+    }
+    const key = [currentUser.uid, kind, id].join("/");
+    if (pendingReactions.current.has(key)) return;
+    pendingReactions.current.add(key);
     try {
-      const issueRef = doc(db, "reports", issue.id);
-      await runTransaction(db, async (transaction) => {
-        const snapshot = await transaction.get(issueRef);
-        const currentVotes = Number(snapshot.data()?.votes ?? 0);
-        const nextVotes = Math.max(0, currentVotes + (nextSupported ? 1 : -1));
-        transaction.update(issueRef, { votes: nextVotes });
-      });
-    } catch (err) {
-      console.error("Failed to update support:", err);
-      setVotes((prev) => {
-        const next = { ...prev };
-        next[issue.id] = alreadySupported;
-        return next;
-      });
+      const marker = doc(db, "residents", currentUser.uid, kind, id);
+      const report = doc(db, "reports", id);
+      const batch = writeBatch(db);
+      if (kind === "support" && votes[id]) {
+        batch.delete(marker);
+        batch.update(report, { votes: increment(-1) });
+      } else {
+        batch.set(marker, { createdAt: serverTimestamp() });
+        const field = kind === "support" ? "votes" : "flagCount";
+        batch.update(report, { [field]: increment(1) });
+      }
+      await batch.commit();
+    } catch {
+      toast.error(kind === "support" ? "Couldn't update your support. Try again." : "Couldn't report this post. Try again.");
+    } finally {
+      pendingReactions.current.delete(key);
     }
   };
 
-  const handleFlag = async (issue: Issue) => {
-    try {
-      const issueRef = doc(db, "reports", issue.id);
-      await runTransaction(db, async (transaction) => {
-        const snapshot = await transaction.get(issueRef);
-        const currentFlags = Number(snapshot.data()?.flagCount ?? 0);
-        transaction.update(issueRef, { flagCount: currentFlags + 1 });
-      });
-    } catch (err) {
-      console.error("Failed to flag report:", err);
-    }
-  };
-
-  const checkAndUpdateRateLimit = async (uid: string): Promise<boolean> => {
-    const today = new Date().toISOString().slice(0, 10);
-    const statsRef = doc(db, "userStats", uid);
-    const snapshot = await getDoc(statsRef);
-    const data = snapshot.exists() ? snapshot.data() : null;
-
-    if (data && data.date === today) {
-      if (data.count >= 3) return false;
-      await setDoc(statsRef, { date: today, count: data.count + 1 });
-    } else {
-      await setDoc(statsRef, { date: today, count: 1 });
-    }
-
-    return true;
-  };
+  const handleVote = (issue: Issue) => changeReaction(issue.id, "support");
+  const handleFlag = (issue: Issue) => changeReaction(issue.id, "flags");
 
   const toggleSavedIssue = (id: string) => {
     following.toggle(id, following.followedReports.find(issue => issue.id === id) ?? issues.find(issue => issue.id === id));
@@ -427,19 +387,23 @@ export default function App() {
 
   // Called when a resident clicks anywhere on the map: drops a draft pin and
   // reverse-geocodes it into a readable address for the report form.
+  const pinRevision = useRef(0);
   const handleMapClick = (lat: number, lng: number) => {
+    const revision = ++pinRevision.current;
     setDraftPin({ lat, lng });
     setReportForm((p) => ({ ...p, location: "Locating address…" }));
 
     fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
       .then((r) => r.json())
       .then((data) => {
+        if (revision !== pinRevision.current) return;
         const address = data?.display_name
           ? data.display_name.split(",").slice(0, 2).join(",").trim()
           : `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
         setReportForm((p) => ({ ...p, location: address }));
       })
       .catch(() => {
+        if (revision !== pinRevision.current) return;
         setReportForm((p) => ({ ...p, location: `${lat.toFixed(5)}, ${lng.toFixed(5)}` }));
       });
   };
@@ -482,90 +446,23 @@ export default function App() {
   const handleReport = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    const uid = auth.currentUser?.uid;
-    if (!uid) {
-      setSubmitError("Please wait a moment and try again.");
+    if (!draftPin || reportForm.location === "Locating address…") {
+      setSubmitError("Drop a pin on the issue location and wait for the address before posting.");
       return;
     }
-
-    const allowed = await checkAndUpdateRateLimit(uid);
-    if (!allowed) {
-      setSubmitError("You've reached the limit of 3 reports per day. Please try again tomorrow.");
-      return;
-    }
-
-    // Content moderation: check title + description + photo for inappropriate content
     setSubmitting(true);
-
-    // Convert photo to base64 data URL for image moderation (if attached)
-    let imageBase64: string | null = null;
-    if (photoFile) {
-      imageBase64 = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(photoFile);
-      });
-    }
-
-    const moderation = await moderateContent(
-      reportForm.title,
-      reportForm.description,
-      imageBase64
-    );
-    if (moderation.flagged) {
-      setSubmitError(moderation.reason ?? "Your report contains inappropriate content. Please revise and try again.");
-      setSubmitting(false);
-      return;
-    }
-
     try {
-      // Use the pin the resident dropped on the map; if they typed a location
-      // manually without clicking the map, fall back to their live location
-      // (or the Ottawa center) so the report still gets created instead of
-      // silently doing nothing.
-      const pin =
-        draftPin ??
-        (userLocation
-          ? { lat: userLocation[0], lng: userLocation[1] }
-          : { lat: OTTAWA_CENTER[0], lng: OTTAWA_CENTER[1] });
-
-      let photoUrl: string | null = null;
-      if (photoFile) {
-        const photoRef = ref(storage, `reports/${Date.now()}-${photoFile.name}`);
-        await uploadBytes(photoRef, photoFile);
-        photoUrl = await getDownloadURL(photoRef);
-      }
-
-      await addDoc(collection(db, "reports"), {
-        title: reportForm.title.trim(),
-        category: reportForm.category,
-        status: "Open",
-        date: new Date().toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        }),
-        votes: 0,
-        lat: pin.lat,
-        lng: pin.lng,
-        description: reportForm.description.trim(),
-        location: reportForm.location.trim(),
-        photo: photoUrl,
-        createdAt: serverTimestamp(),
-        authorUid: auth.currentUser?.uid ?? null
-      });
-      // No need to manually update `issues` — the Firestore onSnapshot
-      // listener above picks up the new report and updates everyone's view.
-
+      await submitReport(reportForm, draftPin, photoFile);
       setReportSubmitted(true);
       setTimeout(() => setReportSubmitted(false), 5000);
       setReportForm({ title: "", category: "Roads", description: "", location: "" });
+      pinRevision.current++;
       setDraftPin(null);
       setPhotoFile(null);
       setPhotoDataUrl(null);
     } catch (err) {
       console.error("Failed to submit report:", err);
-      setSubmitError("Something went wrong submitting your report. Please try again.");
+      setSubmitError(err instanceof Error && !(err instanceof TypeError) ? err.message : "Couldn’t confirm publication. Check the feed before retrying.");
     } finally {
       setSubmitting(false);
     }
@@ -688,6 +585,7 @@ export default function App() {
         isAdmin={isAdmin}
         handleDelete={handleDelete}
         currentUserUid={currentUser?.uid}
+        flagged={!!modalIssue && !!flags[modalIssue.id]}
         handleFlag={handleFlag}
       />
 
