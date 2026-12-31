@@ -1,4 +1,4 @@
-import { MapPin, BookOpen } from "lucide-react";
+import { MapPin, ArrowRight } from "lucide-react";
 
 type HeroProps = {
   scrollTo: (id: string) => void;
@@ -13,96 +13,59 @@ export default function Hero({
   resolvedCount,
   communitySupportsCount,
 }: HeroProps) {
-    return (
-      <section id="home" className="pt-14 min-h-screen grid md:grid-cols-[1fr_1fr]">
-        {/* Left — deep navy panel */}
-        <div className="bg-primary flex flex-col justify-center px-8 sm:px-12 lg:px-16 py-24 md:py-0">
-          <div className="max-w-md">
-            <span className="font-mono text-xs text-accent/80 tracking-[0.22em] uppercase mb-6 block">
-              Ottawa · Ontario · 2026
-            </span>
-            <h1 className="font-display text-5xl sm:text-6xl lg:text-[4.5rem] text-primary-foreground leading-[1.03] mb-8 tracking-tight">
-              Your city.<br />
-              <em className="text-accent">Your voice.</em>
-            </h1>
-            <p className="text-primary-foreground/60 text-base sm:text-lg leading-relaxed mb-10 font-sans">
-              Report local issues, follow community updates, and understand how municipal government works — built for Ottawa residents.
+  return (
+    <section id="home" className="pt-14 bg-primary text-primary-foreground">
+      <div className="grid md:grid-cols-2 max-w-[1600px] mx-auto">
+        <div className="flex flex-col justify-center px-6 sm:px-10 lg:px-16 py-12 lg:py-16">
+          <div className="max-w-lg">
+            <p className="font-mono text-xs text-[#F4C477] tracking-[0.2em] uppercase mb-5">
+              Ottawa · Community reports
             </p>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                type="button"
-                onClick={() => scrollTo("map")}
-                className="bg-accent text-primary font-semibold px-6 py-3.5 rounded-sm flex items-center justify-center gap-2 hover:bg-accent/90 transition-all duration-200 hover:-translate-y-0.5 text-sm"
-              >
-                <MapPin size={15} />
-                Report an Issue
+            <h1 className="font-display text-5xl sm:text-6xl lg:text-[4.3rem] leading-[1.06] tracking-tight">
+              Your city.<br/><em className="text-[#F4C477]">Your voice.</em>
+            </h1>
+            <p className="mt-6 max-w-md text-white/85 text-base sm:text-lg leading-relaxed">
+              Mark a problem on the map, see what neighbours have reported and find the right City service in Ottawa.
+            </p>
+            <div className="mt-7 flex flex-col sm:flex-row sm:flex-wrap gap-3 text-sm font-semibold">
+              <button type="button" onClick={() => scrollTo("map")}
+                className="bg-[#F4C477] text-[#11263C] px-5 py-3.5 rounded-lg inline-flex items-center justify-center gap-2 hover:bg-[#FFDA9D]">
+                <MapPin size={17}/> Report an issue
               </button>
-              <button
-                type="button"
-                onClick={() => scrollTo("learn")}
-                className="border border-white/20 text-primary-foreground px-6 py-3.5 rounded-sm flex items-center justify-center gap-2 hover:bg-white/8 transition-all duration-200 hover:-translate-y-0.5 text-sm"
-              >
-                <BookOpen size={15} />
-                Civic Literacy
+              <button type="button" onClick={() => scrollTo("issues")}
+                className="border border-white/35 text-white px-5 py-3.5 rounded-lg inline-flex items-center justify-center gap-2 hover:bg-white/10">
+                Browse reports <ArrowRight size={16}/>
               </button>
             </div>
-
-            <div className="mt-16 grid grid-cols-3 gap-6 border-t border-white/10 pt-10">
+            <dl className="mt-9 flex justify-between gap-3 border-t border-white/20 pt-5">
               {[
-                { n: String(issuesFiledCount), label: "Issues Filed" },
-                { n: String(resolvedCount), label: "Resolved" },
-                { n: String(communitySupportsCount), label: "Community Supports" },
-              ].map((s) => (
-                <div key={s.label}>
-                  <div className="font-display text-3xl text-accent">{s.n}</div>
-                  <div className="font-mono text-[10px] text-primary-foreground/40 mt-1 tracking-widest uppercase">
-                    {s.label}
-                  </div>
+                { count: issuesFiledCount, label: "Reports" },
+                { count: resolvedCount, label: "Resolved" },
+                { count: communitySupportsCount, label: "Upvotes" },
+              ].map(({ count, label }) => (
+                <div key={label} className="flex flex-col-reverse">
+                  <dt className="text-sm text-white/80">{label}</dt>
+                  <dd className="font-display text-3xl text-white tabular-nums">{count}</dd>
                 </div>
               ))}
-            </div>
+            </dl>
           </div>
         </div>
 
-        {/* Right — photo panel */}
-        <div className="relative hidden md:block bg-slate-700 overflow-hidden min-h-[500px]">
-          <img
-            src="https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=900&h=900&fit=crop&auto=format"
-            alt="Aerial view of urban neighbourhood streets"
-            className="w-full h-full object-cover opacity-75"
-          />
-          <div className="absolute inset-0 bg-gradient-to-bl from-primary/20 via-transparent to-primary/70" />
-
-          {/* Floating preview card */}
-          <div className="absolute bottom-10 left-8 bg-card rounded-sm p-4 shadow-2xl w-72 border border-border">
-            <div className="flex items-start gap-3 mb-3">
-              <div className="w-2.5 h-2.5 rounded-full bg-amber-500 mt-1 flex-shrink-0" />
-              <div>
-                <p className="text-sm font-semibold text-card-foreground leading-tight">
-                  Pothole on Elgin St near Gladstone
-                </p>
-                <p className="text-xs text-muted-foreground mt-0.5">Roads · In Review · 12 upvotes</p>
-              </div>
-            </div>
-            <div className="h-1 bg-muted rounded-full overflow-hidden">
-              <div className="h-full bg-amber-500 w-[62%] rounded-full" />
-            </div>
-            <p className="text-[11px] font-mono text-muted-foreground mt-2">
-              Illustrative report · community tracking
-            </p>
-          </div>
-
-          {/* Grant badge */}
-          <a
-            href="https://glocalfoundation.ca"
-            target="_blank"
-            rel="noreferrer"
-            className="absolute top-6 right-6 bg-primary/80 backdrop-blur-sm border border-white/15 rounded-sm px-3 py-2 hover:bg-primary/90 transition-colors"
-          >
-            <p className="text-[10px] font-mono text-accent tracking-widest uppercase">CANConnect</p>
-            <p className="text-[10px] font-mono text-primary-foreground/50 mt-0.5">GLOCAL Foundation</p>
+        <figure className="relative h-52 md:h-auto overflow-hidden">
+          <img src="/images/rideau-at-sunset.webp" alt="Sunset reflected in Ottawa’s Rideau Canal between the trees"
+            fetchPriority="high" className="absolute inset-0 w-full h-full object-cover object-center"/>
+          <figcaption className="absolute bottom-0 inset-x-0 flex items-end justify-between gap-4 bg-gradient-to-t from-black/90 to-transparent px-5 pt-14 pb-4 text-xs text-white sm:px-7">
+            <a href="https://commons.wikimedia.org/wiki/File:Rideau_Canal_at_sunset_in_Ottawa.jpg" target="_blank"
+              rel="noopener noreferrer" className="underline underline-offset-4">Rideau Canal · Hayden Soloviev</a>
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="shrink-0 underline underline-offset-4">CC BY 4.0</a>
+          </figcaption>
+          <a href="https://glocalfoundation.ca" target="_blank" rel="noopener noreferrer"
+            className="absolute top-4 right-4 bg-primary/90 rounded-lg px-3 py-2 text-xs text-white">
+            CANConnect · GLOCAL Foundation
           </a>
-        </div>
-      </section>
-    )
+        </figure>
+      </div>
+    </section>
+  );
 }

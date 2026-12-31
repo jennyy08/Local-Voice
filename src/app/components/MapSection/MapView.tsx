@@ -45,7 +45,7 @@ export default function MapView({
   draftPinIcon,
 }: MapViewProps) {
   return (
-    <div className="lg:col-span-3 relative rounded-sm overflow-hidden shadow-lg bg-[#E8E2D8] z-0" style={{ height: 460 }}>
+    <div className="relative isolate h-[228px] sm:h-[310px] overflow-hidden bg-[#E8E2D8] lg:h-auto lg:min-h-[460px]">
       {locatingUser && (
         <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-[#E8E2D8]">
           <p className="font-mono text-xs text-muted-foreground tracking-widest uppercase">
@@ -54,7 +54,7 @@ export default function MapView({
         </div>
       )}
 
-      <MapContainer center={mapCenter} zoom={13} scrollWheelZoom style={{ width: "100%", height: "100%" }}>
+      <MapContainer center={mapCenter} zoom={13} scrollWheelZoom={false} style={{ width: "100%", height: "100%" }}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -86,43 +86,23 @@ export default function MapView({
 
         {draftPin && (
           <Marker position={[draftPin.lat, draftPin.lng]} icon={draftPinIcon}>
-            <Popup>New report location — fill out the form to submit</Popup>
+            <Popup>Your proposed location</Popup>
           </Marker>
         )}
       </MapContainer>
 
-      {/* Category filter overlay */}
-      <div className="absolute top-3 right-3 z-[1000] flex flex-wrap gap-1 justify-end max-w-[180px]">
-        {["All", ...Object.keys(CATEGORY_CONFIG)].map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setFilterCategory(cat)}
-            className={`px-2 py-0.5 rounded-sm text-[10px] font-mono tracking-wide transition-colors shadow-sm ${
-              filterCategory === cat
-                ? "bg-primary text-primary-foreground"
-                : "bg-card/90 text-foreground hover:bg-card"
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
+      <div className="absolute right-3 top-3 z-[1000]">
+        <select aria-label="Filter map by category" value={filterCategory}
+          onChange={e => setFilterCategory(e.target.value)}
+          className="rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground shadow-sm">
+          <option value="All">All issues</option>
+          {Object.keys(CATEGORY_CONFIG).map(category => <option key={category}>{category}</option>)}
+        </select>
       </div>
-
-      {/* Legend */}
-      <div className="absolute bottom-3 left-3 z-[1000] bg-card/90 rounded-sm p-2.5 border border-border/50 shadow">
-        <p className="font-mono text-[9px] text-muted-foreground mb-1.5 tracking-widest uppercase">Map Legend</p>
-        <div className="flex items-center gap-1.5 mb-1">
-          <div className="w-2 h-2 rounded-full bg-[#0B1F3A]" />
-          <span className="font-mono text-[10px] text-foreground">Your location</span>
-        </div>
-        <div className="flex items-center gap-1.5 mb-1">
-          <div className="w-2 h-2 rounded-full bg-[#DC4E28]" />
-          <span className="font-mono text-[10px] text-foreground">Reported issue</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-2 h-2 rounded-full border border-dashed border-[#F2A73B]" />
-          <span className="font-mono text-[10px] text-foreground">New report (click map)</span>
-        </div>
+      <div className="pointer-events-none absolute bottom-5 left-3 z-[1000] flex gap-3 rounded-lg bg-white/95 px-3 py-2 text-xs font-medium text-slate-800 shadow-sm">
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#DC4E28]" />Reports</span>
+        {userLocation && <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#0B1F3A]" />You</span>}
+        {draftPin && <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full border-2 border-dashed border-[#BC7200]" />Your pin</span>}
       </div>
     </div>
   );

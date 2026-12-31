@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createRequire } from "node:module";
 import { initializeApp, deleteApp } from "firebase/app";
 import { getAuth, connectAuthEmulator, signInAnonymously } from "firebase/auth";
-import { getFirestore, connectFirestoreEmulator, collection, doc, setDoc, getDocs, onSnapshot, orderBy, query, limit } from "firebase/firestore";
+import { getFirestore, connectFirestoreEmulator, collection, doc, setDoc, deleteDoc, getDocs, onSnapshot, orderBy, query, limit } from "firebase/firestore";
 import { getStorage, connectStorageEmulator, ref, uploadBytes } from "firebase/storage";
 
 const sharp = createRequire(new URL("../functions/package.json", import.meta.url))("sharp");
@@ -77,6 +77,7 @@ test("anonymous report submission with real moderation and private Firebase emul
     assert.equal((await photos()).length, initialFiles);
   });
 
+  let publishedPhoto;
   await t.test("a signed-out viewer receives a live report and can open the reviewed JPEG", async () => {
     const seen = new Set();
     const stop = onSnapshot(feed, snapshot => snapshot.docs.forEach(d => seen.add(d.id)));
@@ -90,6 +91,7 @@ test("anonymous report submission with real moderation and private Firebase emul
       assert.equal(data.title, report.title);
       assert.ok(seen.has(postResult.id));
       const url = new URL(data.photo);
+      publishedPhoto = { id: postResult.id, url };
       assert.equal(url.origin, host + ":9199");
       const path = "reports/" + postResult.id + ".jpg";
       assert.equal(decodeURIComponent(url.pathname), "/v0/b/" + bucket + "/o/" + path);
@@ -111,5 +113,25 @@ test("anonymous report submission with real moderation and private Firebase emul
     assert.equal((await post(report, token)).status, 429);
     assert.equal((await getDocs(feed)).size, before + 3);
     assert.equal((await photos()).length, initialFiles + 2);
+  });
+
+  await t.test("a stranger cannot delete the report and author deletion invalidates its photo link", async () => {
+    assert.ok(publishedPhoto);
+    const { id, url } = publishedPhoto;
+    const stranger = client("other-resident");
+    t.after(() => deleteApp(stranger.app));
+    await signInAnonymously(stranger.auth);
+    await assert.rejects(deleteDoc(doc(stranger.db, "reports", id)), { code: "permission-denied" });
+    assert.equal((await fetch(url, { redirect: "error" })).status, 200);
+    await deleteDoc(doc(resident.db, "reports", id));
+    assert.equal((await getDocs(feed)).size, before + 2);
+    const file = "reports/" + id + ".jpg";
+    const deadline = Date.now() + 15000;
+    while ((await photos()).includes(file) && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    assert.ok(!(await photos()).includes(file), "Photo was not deleted by the Firestore trigger");
+    assert.equal((await photos()).length, initialFiles + 1);
+    assert.equal((await fetch(url, { redirect: "error" })).status, 404);
   });
 });

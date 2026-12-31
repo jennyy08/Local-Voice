@@ -6,7 +6,7 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite",
-    "test": "node --test tests/reportActivity.test.mjs tests/ottawa.test.mjs",
+    "test": "node --test tests/reportActivity.test.mjs tests/ottawa.test.mjs tests/publication.test.mjs",
     "test:submission": "npm run build --prefix functions && firebase emulators:exec --project demo-localvoice --config firebase.emulators.json --only auth,firestore,storage,functions \"node --test tests/reportSubmission.e2e.mjs\"",
     "test:rules": "firebase emulators:exec --project demo-localvoice --config firebase.emulators.json --only firestore,storage \"node --test tests/firestore.rules.test.mjs tests/storage.rules.test.mjs\""
   },

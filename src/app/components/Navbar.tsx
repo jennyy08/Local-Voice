@@ -23,7 +23,7 @@ export default function Navbar({
     <nav className="fixed top-0 inset-x-0 z-50 bg-primary/95 backdrop-blur-sm border-b border-white/10">
       <div className="w-full px-4 sm:px-6 flex items-center justify-between h-14">
         <button onClick={() => scrollTo("home")} className="flex items-center gap-2.5 group">
-          <div className="w-7 h-7 bg-accent rounded-sm flex items-center justify-center">
+          <div className="w-7 h-7 bg-[#F4C477] rounded-lg flex items-center justify-center">
             <MapPin size={13} className="text-primary" />
           </div>
           <span className="font-display text-lg text-primary-foreground tracking-tight">Local Voice</span>
@@ -38,8 +38,8 @@ export default function Navbar({
               onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); scrollTo(l.id); } }}
               className={`px-4 py-2 text-xs font-mono tracking-widest uppercase transition-colors rounded-sm ${
                 activeSection === l.id
-                  ? "bg-accent/15 text-accent"
-                  : "text-primary-foreground/50 hover:text-primary-foreground"
+                  ? "bg-white/10 text-[#F4C477]"
+                  : "text-primary-foreground/80 hover:text-primary-foreground"
               }`}
             >
               {l.label}
@@ -84,7 +84,7 @@ export default function Navbar({
               href={l.id === "learn" ? "/learn" : l.id === "home" ? "/" : `/#${l.id}`}
               aria-current={activeSection === l.id ? "page" : undefined}
               onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); scrollTo(l.id); } }}
-              className="block w-full text-left px-3 py-3 text-xs font-mono tracking-widest uppercase text-primary-foreground/60 hover:text-primary-foreground transition-colors border-b border-white/5 last:border-0"
+              className="block w-full text-left px-3 py-3 text-xs font-mono tracking-widest uppercase text-primary-foreground/80 hover:text-primary-foreground transition-colors border-b border-white/5 last:border-0"
             >
               {l.label}
             </a>

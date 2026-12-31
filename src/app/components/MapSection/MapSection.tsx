@@ -1,56 +1,63 @@
 import MapView from "./MapView";
 import ReportForm from "./ReportForm";
+import { CityOptions } from "./LocationTools";
+import { Phone } from "lucide-react";
 
-// You'll pass all the necessary states/functions from App.tsx down into this component
-export default function MapSection(props: any) { // (You can type these props later like we did with the others!)
+export default function MapSection(props: React.ComponentProps<typeof MapView> & React.ComponentProps<typeof ReportForm>) {
   return (
-    <section id="map" className="bg-secondary py-20 px-4 sm:px-6">
+    <section id="map" aria-labelledby="report-heading" className="bg-secondary px-4 py-7 sm:px-6 lg:py-8 scroll-mt-14">
       <div className="max-w-6xl mx-auto">
-        <div className="mb-10">
-          <span className="font-mono text-[10px] text-accent tracking-[0.22em] uppercase">Interactive Map</span>
-          <h2 className="font-display text-4xl sm:text-5xl text-foreground mt-2 tracking-tight">
-            Report an Issue
-          </h2>
-          <p className="text-muted-foreground mt-3 max-w-lg text-sm leading-relaxed">
-            Click anywhere on the map to drop a pin at that location, or select an existing pin to see its report. Reports are added to the community feed for everyone to see — for urgent issues, contact Ottawa 311 directly.
-          </p>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="report-heading" className="font-display text-3xl sm:text-4xl tracking-tight">Report an issue</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Share a public post with neighbours. For City service, contact Ottawa 311 directly.</p>
+          </div>
+          <a href="tel:911" className="inline-flex items-center gap-2 text-sm font-medium">
+            <Phone size={15}/>Immediate danger? <span className="underline underline-offset-4">Call 911</span>
+          </a>
         </div>
-
-        <div className="grid lg:grid-cols-5 gap-6 items-start">
-          <MapView 
-            locatingUser={props.locatingUser}
-            mapCenter={props.mapCenter}
-            userLocation={props.userLocation}
-            visibleIssues={props.visibleIssues}
-            draftPin={props.draftPin}
-            filterCategory={props.filterCategory}
-            setFilterCategory={props.setFilterCategory}
-            RecenterMap={props.RecenterMap}
-            MapClickHandler={props.MapClickHandler}
-            handleMapClick={props.handleMapClick}
-            youAreHereIcon={props.youAreHereIcon}
-            categoryDivIcon={props.categoryDivIcon}
-            draftPinIcon={props.draftPinIcon}
-          />
-          <ReportForm 
-            reportSubmitted={props.reportSubmitted}
-            submitting={props.submitting}
-            submitError={props.submitError}
-            reportForm={props.reportForm}
-            setReportForm={props.setReportForm}
-            draftPin={props.draftPin}
-            chooseAddress={props.chooseAddress}
-            locateUser={props.locateUser}
-            locatingUser={props.locatingUser}
-            confirmedPin={props.confirmedPin}
-            setConfirmedPin={props.setConfirmedPin}
-            handleReport={props.handleReport}
-            photoDataUrl={props.photoDataUrl}
-            setPhotoFile={props.setPhotoFile}
-            setPhotoDataUrl={props.setPhotoDataUrl}
-            handlePhotoChange={props.handlePhotoChange}
-            convertingPhoto={props.convertingPhoto}
-          />
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          <div className="grid lg:grid-cols-[minmax(0,1.35fr)_minmax(440px,1fr)]">
+            <div className={props.confirmedPin || props.reportSubmitted ? "hidden lg:grid" : "grid"}>
+              <MapView
+                locatingUser={props.locatingUser}
+                mapCenter={props.mapCenter}
+                userLocation={props.userLocation}
+                visibleIssues={props.visibleIssues}
+                draftPin={props.draftPin}
+                filterCategory={props.filterCategory}
+                setFilterCategory={props.setFilterCategory}
+                RecenterMap={props.RecenterMap}
+                MapClickHandler={props.MapClickHandler}
+                handleMapClick={props.handleMapClick}
+                youAreHereIcon={props.youAreHereIcon}
+                categoryDivIcon={props.categoryDivIcon}
+                draftPinIcon={props.draftPinIcon}
+              />
+            </div>
+            <ReportForm
+              startAnother={props.startAnother}
+              clearError={props.clearError}
+              reportSubmitted={props.reportSubmitted}
+              submitting={props.submitting}
+              submitError={props.submitError}
+              reportForm={props.reportForm}
+              setReportForm={props.setReportForm}
+              draftPin={props.draftPin}
+              chooseAddress={props.chooseAddress}
+              locateUser={props.locateUser}
+              locatingUser={props.locatingUser}
+              confirmedPin={props.confirmedPin}
+              setConfirmedPin={props.setConfirmedPin}
+              handleReport={props.handleReport}
+              photoDataUrl={props.photoDataUrl}
+              setPhotoFile={props.setPhotoFile}
+              setPhotoDataUrl={props.setPhotoDataUrl}
+              handlePhotoChange={props.handlePhotoChange}
+              convertingPhoto={props.convertingPhoto}
+            />
+          </div>
+          <CityOptions pin={props.draftPin} category={props.reportForm.category} />
         </div>
       </div>
     </section>
