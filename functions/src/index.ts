@@ -1,3 +1,4 @@
+import { onDocumentDeleted } from "firebase-functions/v2/firestore";
 import { onRequest } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
@@ -92,5 +93,16 @@ export const moderateContent = onRequest(
       console.error("Could not publish report", error instanceof Error ? error.name : "unknown");
       res.status(503).json({ error: "Couldn't confirm publication. Check the feed before retrying." });
     }
+  }
+);
+
+// Direct Firestore deletes are already restricted to the author or an admin.
+// Use the backend's deterministic path; never trust a user-supplied photo URL.
+export const removeReportPhoto = onDocumentDeleted(
+  { document: "reports/{reportId}", region: "northamerica-northeast1", retry: true },
+  async event => {
+    const id = event.params.reportId;
+    // Firestore can deliver the same event more than once.
+    await admin.storage().bucket().file(`reports/${id}.jpg`).delete({ ignoreNotFound: true });
   }
 );

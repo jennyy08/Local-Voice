@@ -1,3 +1,4 @@
+import { publishedReportId } from "./publication";
 import { auth, useEmulators } from "./firebase";
 
 // A demo session must never fall through to the production function.
@@ -34,8 +35,6 @@ export async function submitReport(
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
     body: JSON.stringify({ ...form, ...pin, imageBase64 }),
   });
-  const data = await response.json();
-  if (response.status !== 201 || !data?.reportId) {
-    throw new Error(data?.error || "Couldn't confirm publication. Check the feed before retrying.");
-  }
+  const data = await response.json().catch(() => null);
+  return publishedReportId(response.status, data);
 }

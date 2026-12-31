@@ -55,6 +55,30 @@ Firestore and Storage rules first, then the rebuilt function, then the Vercel
 frontend. Older clients cannot submit once the rules change. Refresh the page
 after release. If moderation is unavailable, keep the rules in place.
 
+### Publishing and deleting reports
+
+Deploy the built `moderateContent` HTTPS function and the `removeReportPhoto`
+Firestore delete trigger. Merging the web branch alone cannot update Firebase.
+The old function responds with HTTP 200 and a moderation verdict. Only HTTP 201
+with a non-empty report ID acknowledges publication. Never restore browser writes
+to work around an older endpoint.
+
+Build the functions before deploying from the project root. Check the selected
+project, bucket, existing secret binding and Firestore region before release.
+
+```sh
+npm run build --prefix functions
+firebase deploy --only functions:moderateContent,functions:removeReportPhoto
+```
+
+The deletion trigger runs in the Firestore region after an authorized deletion.
+It retries failed deletes, tolerates missing files, and targets only
+`reports/{reportId}.jpg`. A report's photo URL is never taken as a deletion path.
+Legacy objects with unrelated filenames and reports deleted before rollout
+require a separate ownership audit. The integration test checks that another
+guest is denied, then that deleting as the author removes the file and the old
+photo URL returns 404.
+
 ## Report publication
 - The server verifies Firebase ID tokens, including guest tokens. Only the
   function creates reports and writes photos. The client waits for a 201 with a report ID.
@@ -211,3 +235,10 @@ These links do not file a 311 ticket.
 
 The submission function targets Node 22. Run `npm ci --prefix functions` and
 `npm test --prefix functions` before releasing the runtime change.
+
+
+## Ottawa photograph
+
+[Rideau Canal at sunset in Ottawa](https://commons.wikimedia.org/wiki/File:Rideau_Canal_at_sunset_in_Ottawa.jpg)
+by Hayden Soloviev, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Resized and converted to WebP. The homepage crops it responsively.

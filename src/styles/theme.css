@@ -1,6 +1,28 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  --background: #F7F7F3;
+  --foreground: #1C2B38;
+  --card: #FFFFFF;
+  --card-foreground: #1C2B38;
+  --popover: #FFFFFF;
+  --popover-foreground: #1C2B38;
+  --primary: #11263C;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EDF1F4;
+  --secondary-foreground: #1C2B38;
+  --muted: #DFE6EC;
+  --muted-foreground: #4C5E6E;
+  --accent: #164E79;
+  --accent-foreground: #FFFFFF;
+  --destructive: #C0392B;
+  --destructive-foreground: #ffffff;
+  --border: rgba(28, 43, 56, 0.12);
+  --input: #FFFFFF;
+  --ring: #7D8B9B;
+}
+
+.dark {
   --font-size: 16px;
   --background: #090B10;
   --foreground: #F4EDE2;
@@ -14,7 +36,7 @@
   --secondary-foreground: #F4EDE2;
   --muted: #252C3A;
   --muted-foreground: #AAB3BE;
-  --accent: #C48A3B;
+  --accent: #F4C477;
   --accent-foreground: #F4EDE2;
   --destructive: #C14A40;
   --destructive-foreground: #F4EDE2;
@@ -39,28 +61,6 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
---background: #EDE0C8;
---foreground: #1C2B38;
---card: #FBF3E3;
---card-foreground: #1C2B38;
---popover: #FBF3E3;
---popover-foreground: #1C2B38;
---primary: #9C6B2E;
---primary-foreground: #FFFFFF;
---secondary: #E3D2AE;
---secondary-foreground: #1C2B38;
---muted: #D5BE92;
---muted-foreground: #5C4A2E;
---accent: #1B4870;
---accent-foreground: #FFFFFF;
---destructive: #C0392B;
---destructive-foreground: #ffffff;
---border: rgba(28, 43, 56, 0.12);
---input: #FBF3E3;
---ring: #7D8B9B;
 }
 
 @theme inline {
@@ -172,4 +172,44 @@
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
   }
+}
+
+/* Report composer */
+#map .lv-field {
+  min-height: 42px;
+  padding: 9px 12px;
+  background: var(--background);
+  border: 1px solid color-mix(in srgb, var(--foreground) 24%, transparent);
+  border-radius: 8px;
+  color: var(--foreground);
+  font: 400 0.9375rem/1.4 var(--font-sans);
+}
+
+#map .lv-field::placeholder { color: var(--muted-foreground); }
+#map :is(input, textarea, select, button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+#map .lv-action, #map .lv-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--accent);
+  color: var(--background);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+#map .lv-action {
+  min-height: 44px;
+  border-radius: 8px;
+}
+#map .lv-action:enabled:hover { filter: brightness(1.1); }
+#map .lv-action:disabled { background: var(--muted); color: var(--muted-foreground); cursor: not-allowed; }
+#map .lv-number { width: 26px; height: 26px; border-radius: 50%; font-size: 0.75rem; }
+#map .lv-next { background: transparent; border: 1px solid var(--border); color: var(--muted-foreground); }
+
+@media (max-width: 639px) {
+  #map .lv-field { font-size: 1rem; }
+  #map .lv-number { width: 24px; height: 24px; }
 }

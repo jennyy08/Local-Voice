@@ -1,7 +1,7 @@
 import LocationTools from "./LocationTools";
 import type { Address, Pin } from "../../../lib/ottawa";
 import { type Dispatch, type SetStateAction } from "react";
-import { Camera, MapPin, X } from "lucide-react";
+import { Camera, MapPin, X, ArrowRight, ArrowLeft, Check, CircleAlert, CheckCircle2 } from "lucide-react";
 import { CATEGORY_CONFIG } from "../../../data/constants"
 
 // Define the shape of your form state
@@ -19,6 +19,8 @@ type ReportFormProps = {
   locatingUser: boolean;
   confirmedPin: boolean;
   setConfirmedPin: (value: boolean) => void;
+  startAnother: () => void;
+  clearError: () => void;
   reportSubmitted: boolean;
   submitting: boolean;
   submitError: string | null;
@@ -29,175 +31,124 @@ type ReportFormProps = {
   setPhotoFile: Dispatch<SetStateAction<File | null>>;
   setPhotoDataUrl: Dispatch<SetStateAction<string | null>>;
   handlePhotoChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  convertingPhoto?: boolean;
+  convertingPhoto: boolean;
 };
 
-export default function ReportForm({
-  draftPin, chooseAddress, locateUser, locatingUser, confirmedPin, setConfirmedPin,
-  reportSubmitted,
-  submitting,
-  submitError,
-  reportForm,
-  setReportForm,
-  handleReport,
-  photoDataUrl,
-  setPhotoFile,
-  setPhotoDataUrl,
-  handlePhotoChange,
-  convertingPhoto,
-}: ReportFormProps) {
+export default function ReportForm(props: ReportFormProps) {
+  const {
+    draftPin, chooseAddress, locateUser, locatingUser, confirmedPin, setConfirmedPin,
+    reportSubmitted, submitting, submitError, reportForm, setReportForm, handleReport,
+    photoDataUrl, setPhotoFile, setPhotoDataUrl, handlePhotoChange, convertingPhoto,
+    startAnother, clearError,
+  } = props;
+  const location = reportForm.location;
+  const waiting = location === "Locating address…";
+  const ready = !!draftPin && !waiting && !!location.trim();
+  const busy = submitting || convertingPhoto;
+  function changeStep(confirmed: boolean) {
+    clearError();
+    setConfirmedPin(confirmed);
+    requestAnimationFrame(() => {
+      const target = document.getElementById(confirmed ? "issue-title" : "address-search");
+      target?.focus({ preventScroll: true });
+      if (window.innerWidth < 1024) {
+        document.getElementById(confirmed ? "report-progress" : "map")?.scrollIntoView({ block: "start" });
+      }
+    });
+  }
+
+  if (reportSubmitted) return (
+    <div role="status" className="flex flex-col justify-center items-start p-6 sm:p-9 gap-4">
+      <CheckCircle2 size={36} className="text-accent" />
+      <h3 className="font-display text-3xl">Your report is live</h3>
+      <p className="text-sm text-muted-foreground">Neighbours can now see it in Community Reports. For a City response, submit a separate request to Ottawa 311.</p>
+      <a href="#issues" className="lv-action px-5">View community reports <ArrowRight size={16}/></a>
+      <button type="button" onClick={() => { startAnother(); changeStep(false); }} className="text-sm underline underline-offset-4">Report another issue</button>
+    </div>
+  );
+
   return (
-    <div className="lg:col-span-2 bg-card border border-border rounded-sm p-6 shadow-sm">
-      <h3 className="font-display text-2xl text-foreground mb-0.5 tracking-tight">Submit a Report</h3>
-      <p className="font-mono text-[10px] text-muted-foreground tracking-widest uppercase mb-6">
-        Community Awareness Feed
-      </p>
-      <p className="mb-5 text-xs text-muted-foreground leading-relaxed">
-        Search an address or tap the map. The pin and address will be public. Your draft is saved locally while you type; submitted reports are shared with everyone.
-      </p>
-
-      {reportSubmitted ? (
-        <div className="space-y-4 py-6">
-          <div className="rounded-sm border border-emerald-200 bg-emerald-50 p-4">
-            <p className="font-semibold text-emerald-800">Report added to Open Reports</p>
-            <p className="text-sm text-emerald-700 mt-1">
-              This is a community awareness post, not an automatic 311 submission.
-            </p>
+    <div className="min-w-0 flex flex-col p-5 sm:p-7 lg:p-6">
+      <ol id="report-progress" aria-label="Report progress" className="scroll-mt-20 flex items-center gap-3 text-sm font-medium mb-4">
+        <li aria-current={!confirmedPin ? "step" : undefined} className="flex gap-2 items-center">
+          <span className="lv-number">{confirmedPin ? <Check size={15}/> : "1"}</span>Location
+        </li>
+        <li className="flex-1 border-t border-border" aria-hidden />
+        <li aria-current={confirmedPin ? "step" : undefined} className="flex gap-2 items-center">
+          <span className={confirmedPin ? "lv-number" : "lv-number lv-next"}>2</span>Issue details
+        </li>
+      </ol>
+      {!confirmedPin ? (
+        <div className="flex flex-col gap-4 flex-1">
+          <div>
+            <h3 className="font-display text-[1.65rem] sm:text-3xl leading-tight">Where is the issue?</h3>
+            <p className="text-sm text-muted-foreground mt-1">Tap the map to place a pin or choose an address below.</p>
           </div>
-
-          <div className="rounded-sm border border-border bg-secondary p-4">
-            <p className="text-sm font-semibold text-foreground mb-2">Need urgent help?</p>
-            <p className="text-sm text-muted-foreground mb-2">
-              For urgent city issues, use Ottawa's official 311 channels:
+          <LocationTools pin={draftPin} onChoose={chooseAddress}
+            onLocate={locateUser} locating={locatingUser} />
+          <div className="mt-auto">
+            {draftPin && (
+              <div>
+                <label htmlFor="public-location" className="text-sm font-semibold block mb-1.5">Public address or landmark</label>
+                <input id="public-location" value={location} maxLength={300} readOnly={waiting}
+                  className="lv-field w-full" placeholder="Street or intersection"
+                  onChange={e => setReportForm(p => ({ ...p, location: e.target.value }))}/>
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground mt-2 mb-3">
+              {draftPin ? "Check the public pin. Editing the address won’t move the pin." : "The pin and address will be visible to everyone."}
             </p>
-            <ul className="text-sm text-foreground space-y-1">
-              <li>&bull; Call 3-1-1</li>
-              <li>&bull; Visit ottawa.ca/311</li>
-              <li>&bull; Email client.services@ottawa.ca</li>
-            </ul>
+            <button type="button" className="lv-action w-full" disabled={!ready || locatingUser}
+              onClick={() => changeStep(true)}>Confirm public location <ArrowRight size={17}/></button>
           </div>
         </div>
       ) : (
-        <form onSubmit={handleReport} className="space-y-4">
-          <LocationTools pin={draftPin} category={reportForm.category} onChoose={chooseAddress}
-            onLocate={locateUser} locating={locatingUser} />
-          <div>
-            <label className="block text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-1.5">
-              Issue Title
-            </label>
-            <input
-              value={reportForm.title}
-              onChange={(e) => setReportForm((p) => ({ ...p, title: e.target.value }))}
-              placeholder="e.g. Pothole on Elgin St near Gladstone"
-              className="w-full px-3 py-2.5 bg-secondary border border-border rounded-sm text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent transition-shadow"
-              required
-            />
+        <form onSubmit={handleReport} className="flex-1 flex flex-col gap-3" aria-busy={submitting}>
+          <div className="flex gap-2 items-center text-sm border-b border-border pb-3">
+            <MapPin size={16} className="shrink-0 text-accent"/>
+            <span className="min-w-0 break-words" title={location}>{location || "Edit the pin to restore its public address."}</span>
+            <button type="button" disabled={busy} onClick={() => changeStep(false)}
+              className="ml-auto shrink-0 inline-flex gap-1 items-center underline underline-offset-4"><ArrowLeft size={14}/>Edit pin</button>
           </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-1.5">
-                Category
+          <fieldset disabled={busy} className="min-w-0 space-y-3">
+            <legend className="sr-only">Issue details</legend>
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8.5rem]">
+              <label className="block min-w-0 text-sm font-semibold">Issue title
+                <input id="issue-title" className="lv-field block w-full mt-1.5" value={reportForm.title}
+                  onChange={e => setReportForm(p => ({ ...p, title: e.target.value }))}
+                  placeholder="Pothole near the bus stop" required maxLength={199} pattern={String.raw`.*\S.*`} />
               </label>
-              <select
-                value={reportForm.category}
-                onChange={(e) => setReportForm((p) => ({ ...p, category: e.target.value }))}
-                className="w-full px-3 py-2.5 bg-secondary border border-border rounded-sm text-sm focus:outline-none focus:ring-1 focus:ring-accent"
-              >
-                {Object.keys(CATEGORY_CONFIG).map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
+              <label className="block text-sm font-semibold">Category
+                <select className="lv-field block w-full mt-1.5" value={reportForm.category}
+                  onChange={e => setReportForm(p => ({ ...p, category: e.target.value }))}>
+                  {Object.keys(CATEGORY_CONFIG).map(key => <option key={key}>{key}</option>)}
+                </select>
+              </label>
             </div>
-            <div>
-              <label className="block text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-1.5">
-                Location
-              </label>
-              <input
-                value={reportForm.location}
-                onChange={(e) => {
-                  setConfirmedPin(false);
-                  setReportForm((p) => ({ ...p, location: e.target.value }));
-                }}
-                placeholder="Select a match or pin first"
-                aria-label="Public location label"
-                readOnly={!draftPin || reportForm.location === "Locating address…"}
-                className="w-full px-3 py-2.5 bg-secondary border border-border rounded-sm text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent"
-                required
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-1.5">
-              Description
+            <label className="block text-sm font-semibold">Description
+              <textarea className="lv-field block w-full mt-1.5 resize-y" rows={3} required maxLength={1999}
+                value={reportForm.description} onChange={e => setReportForm(p => ({ ...p, description: e.target.value }))}
+                placeholder="What did you notice? Include a landmark or the side of the street." />
             </label>
-            <textarea
-              value={reportForm.description}
-              onChange={(e) => setReportForm((p) => ({ ...p, description: e.target.value }))}
-              placeholder="Describe the issue — size, severity, how long it has existed..."
-              rows={3}
-              className="w-full px-3 py-2.5 bg-secondary border border-border rounded-sm text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent resize-none"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-1.5">
-              Photo — optional
-            </label>
-            {convertingPhoto ? (
-              <div className="flex items-center gap-3 border-2 border-dashed border-border rounded-sm p-3 text-sm text-muted-foreground">
-                Converting photo…
+            {photoDataUrl ? (
+              <div className="flex items-center gap-3 text-sm">
+                <img src={photoDataUrl} alt="Photo preview" className="size-14 object-cover rounded-lg"/>
+                <button type="button" onClick={() => { clearError(); setPhotoFile(null); setPhotoDataUrl(null); }}
+                  className="flex items-center gap-1 underline"><X size={15}/> Remove photo</button>
               </div>
-            ) : photoDataUrl ? (
-              <div className="relative rounded-sm overflow-hidden border border-border">
-                <img src={photoDataUrl} alt="Selected issue" className="w-full h-32 object-cover" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPhotoFile(null);
-                    setPhotoDataUrl(null);
-                  }}
-                  className="absolute top-2 right-2 bg-primary/80 text-primary-foreground rounded-sm p-1.5 hover:bg-primary transition-colors"
-                  aria-label="Remove photo"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            ) : (
-              <label className="flex items-center gap-3 border-2 border-dashed border-border rounded-sm p-3 cursor-pointer hover:border-accent/40 transition-colors group">
-                <Camera size={16} className="text-muted-foreground group-hover:text-accent transition-colors flex-shrink-0" />
-                <span className="text-sm text-muted-foreground">JPEG, PNG or WebP up to 5 MB. Avoid faces and plates.</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,.heic" className="hidden" onChange={handlePhotoChange} />
-              </label>
-            )}
-          </div>
-
-          <p className="text-xs text-muted-foreground">We send the title, description, location text and optional photo to OpenAI for review before publishing.</p>
-          {!draftPin && <p className="text-xs text-muted-foreground">Choose an address result or drop a pin to enable posting.</p>}
-          {draftPin && reportForm.location !== "Locating address…" && (
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" required className="mt-1" checked={confirmedPin}
-                onChange={e => setConfirmedPin(e.target.checked)} />
-              <span>I checked the map. This pin and address can be shared publicly.
-                <span className="block text-xs text-muted-foreground">Editing the address label won’t move the pin.</span>
-              </span>
-            </label>
-          )}
-          {submitError && (
-            <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-sm px-3 py-2">
-              {submitError}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting || convertingPhoto || !confirmedPin}
-            className="w-full bg-accent text-primary font-semibold py-3 rounded-sm flex items-center justify-center gap-2 hover:bg-accent/90 transition-all duration-200 hover:-translate-y-0.5 text-sm mt-1 disabled:opacity-60 disabled:hover:translate-y-0"
-          >
-            <MapPin size={15} />
-            {submitting ? "Submitting…" : "Add to Open Reports"}
+            ) : <label className="flex gap-2 items-center relative cursor-pointer rounded-lg border border-dashed border-muted-foreground/50 px-3 py-2 text-sm focus-within:ring-2 focus-within:ring-accent">
+              <Camera size={18}/>{convertingPhoto ? "Converting photo…" : "Add a photo"}
+              <span className="text-xs text-muted-foreground ml-auto">Optional · 5 MB max</span>
+              <input type="file" aria-label="Add a photo" accept="image/jpeg,image/png,image/webp,image/heic,.heic"
+                className="absolute inset-0 opacity-0 cursor-pointer w-full" onChange={handlePhotoChange}/>
+            </label>}
+          </fieldset>
+          <p className="text-xs leading-relaxed text-muted-foreground">Avoid faces and plates. We send your text and photo to OpenAI for review before posting publicly.</p>
+          {submitError && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
+            <CircleAlert size={17} className="shrink-0 mt-0.5"/><span>{submitError}</span>
+          </div>}
+          <button type="submit" className="lv-action mt-auto w-full" disabled={busy || !ready}>
+            {submitting ? "Checking report…" : "Post to Local Voice"} <ArrowRight size={17}/>
           </button>
         </form>
       )}

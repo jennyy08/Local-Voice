@@ -94,6 +94,9 @@ function RecenterMap({ center }: { center: [number, number] }) {
   const map = useMap();
   useEffect(() => {
     map.setView(center);
+    const resize = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    resize.observe(map.getContainer());
+    return () => resize.disconnect();
   }, [center, map]);
   return null;
 }
@@ -199,7 +202,14 @@ export default function App() {
 
     if (storedDraft) {
       try {
-        setReportForm(JSON.parse(storedDraft));
+        const draft = JSON.parse(storedDraft);
+        // A restored draft has no confirmed public pin. Ask for a fresh location.
+        setReportForm({
+          title: typeof draft.title === "string" ? draft.title : "",
+          category: Object.hasOwn(CATEGORY_CONFIG, draft.category) ? draft.category : "Roads",
+          description: typeof draft.description === "string" ? draft.description : "",
+          location: "",
+        });
       } catch {
         // Ignore invalid saved draft
       }
@@ -233,8 +243,9 @@ export default function App() {
   }, [darkMode]);
 
   useEffect(() => {
-    window.localStorage.setItem("localvoice-report-form", JSON.stringify(reportForm));
-  }, [reportForm]);
+    const { title, description, category } = reportForm;
+    window.localStorage.setItem("localvoice-report-form", JSON.stringify({ title, description, category }));
+  }, [reportForm.title, reportForm.description, reportForm.category]);
 
   // Follow only this account's private markers, including changes in other tabs.
   useEffect(() => {
@@ -377,11 +388,14 @@ export default function App() {
   };
 
   const handleDelete = async (issueId: string) => {
+    if (!window.confirm("Delete this public report and its attached photo? This cannot be undone.")) return;
     try {
       await deleteDoc(doc(db, "reports", issueId));
+      toast.success("Report removed. Attached photos are removed in the background.");
       setSelectedIssue(null);
     } catch (err) {
       console.error("Failed to delete report:", err);
+      toast.error("Couldn’t delete this report. Check your connection and try again.");
     }
   };
 
@@ -398,13 +412,14 @@ export default function App() {
     setSubmitError(null);
   };
   const handleMapClick = (lat: number, lng: number) => {
+    if (submitting || confirmedPin || reportSubmitted) return;
     const revision = ++pinRevision.current;
     setConfirmedPin(false);
     setSubmitError(null);
     setDraftPin({ lat, lng });
     setReportForm((p) => ({ ...p, location: "Locating address…" }));
 
-    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`, { signal: AbortSignal.timeout(7000) })
       .then((r) => r.json())
       .then((data) => {
         if (revision !== pinRevision.current) return;
@@ -431,7 +446,7 @@ export default function App() {
   // iPhones default to HEIC, which most non-Safari browsers can't render
   // in <img>. Convert to JPEG client-side before it ever reaches Storage,
   // so every visitor — not just the poster — can see the photo.
-  const isHeic = file.type === "image/heic" || file.name.toLowerCase().endsWith(".heic");
+    const isHeic = file.type === "image/heic" || file.name.toLowerCase().endsWith(".heic");
     if (isHeic) {
       setConvertingPhoto(true);
       try {
@@ -442,22 +457,33 @@ export default function App() {
           file.name.replace(/\.heic$/i, ".jpg"),
           { type: "image/jpeg" }
         );
-      } catch (err) {
-        console.error("HEIC conversion failed, uploading original file:", err);
-        // Fall through and upload as-is rather than blocking the report entirely.
+      } catch {
+        setSubmitError("Unable to convert the photo. Please choose a JPEG, PNG or WebP.");
+        return;
       } finally {
         setConvertingPhoto(false);
       }
     }
 
+    if (file.size > 5 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setSubmitError("Choose a JPEG, PNG or WebP up to 5 MB. The selected file couldn’t be attached.");
+      return;
+    }
+    setSubmitError(null);
     setPhotoFile(file);
     setPhotoDataUrl(URL.createObjectURL(file));
   };
 
+  useEffect(() => {
+    if (!photoDataUrl) return;
+    return () => URL.revokeObjectURL(photoDataUrl);
+  }, [photoDataUrl]);
+
   const handleReport = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting || convertingPhoto) return;
     setSubmitError(null);
-    if (!draftPin || !confirmedPin || reportForm.location === "Locating address…") {
+    if (!draftPin || !confirmedPin || !reportForm.location.trim() || reportForm.location === "Locating address…") {
       setSubmitError("Choose the issue location and confirm the public pin before posting.");
       return;
     }
@@ -465,7 +491,6 @@ export default function App() {
     try {
       await submitReport(reportForm, draftPin, photoFile);
       setReportSubmitted(true);
-      setTimeout(() => setReportSubmitted(false), 5000);
       setReportForm({ title: "", category: "Roads", description: "", location: "" });
       pinRevision.current++;
       setDraftPin(null);
@@ -542,6 +567,8 @@ export default function App() {
           
           // ReportForm props
           reportSubmitted={reportSubmitted}
+          startAnother={() => setReportSubmitted(false)}
+          clearError={() => setSubmitError(null)}
           submitting={submitting}
           submitError={submitError}
           reportForm={reportForm}
@@ -554,6 +581,7 @@ export default function App() {
           photoDataUrl={photoDataUrl}
           setPhotoFile={setPhotoFile}
           setPhotoDataUrl={setPhotoDataUrl}
+          convertingPhoto={convertingPhoto}
           handlePhotoChange={handlePhotoChange}
         />
 
