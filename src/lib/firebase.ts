@@ -14,7 +14,7 @@ const firebaseConfig = {
 
 // Explicit development-only isolation: never use production credentials or data
 // when exercising timeline publishing against the local emulators.
-const useEmulators = import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === "true";
+export const useEmulators = import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === "true";
 const app = initializeApp(useEmulators ? {
   apiKey: "demo-key", projectId: "demo-localvoice", authDomain: "demo-localvoice.firebaseapp.com",
   storageBucket: "demo-localvoice.appspot.com", appId: "demo-app",

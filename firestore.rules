@@ -8,44 +8,55 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Rate-limiting stats: each user can only read/write their own doc
+    // Quotas and publication are controlled exclusively by the submission function.
     match /userStats/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if false;
+    }
+
+    // A private marker and its public counter must change in the same commit.
+    function counterChanged(reportId, field, delta) {
+      let path = /databases/$(database)/documents/reports/$(reportId);
+      let before = get(path).data.get(field, 0);
+      let after = getAfter(path).data[field];
+      return after is int && after >= 0 && after == before + delta;
+    }
+
+    match /residents/{uid}/{kind}/{reportId} {
+      allow read: if request.auth != null && request.auth.uid == uid
+                  && kind in ['support', 'flags'];
+      allow create: if request.auth != null && request.auth.uid == uid
+                    && request.resource.data.keys().hasOnly(['createdAt'])
+                    && request.resource.data.createdAt == request.time
+                    && ((kind == 'support' && counterChanged(reportId, 'votes', 1))
+                        || (kind == 'flags' && counterChanged(reportId, 'flagCount', 1)));
+      allow delete: if request.auth != null && request.auth.uid == uid
+                    && kind == 'support' && counterChanged(reportId, 'votes', -1);
+      allow update: if false;
     }
 
     match /reports/{reportId} {
-      // Anyone can read the community feed
       allow read: if true;
+      allow create: if false;
 
-      // Authenticated users can submit reports
-      allow create: if request.auth != null
-                    && request.resource.data.title is string
-                    && request.resource.data.title.size() < 200
-                    && request.resource.data.description is string
-                    && request.resource.data.description.size() < 2000
-                    && request.resource.data.lat is number
-                    && request.resource.data.lng is number
-                    && request.resource.data.status == 'Open'
-                    && !request.resource.data.keys().hasAny(['lastUpdateId', 'updatedAt'])
-                    && request.resource.data.authorUid == request.auth.uid;
+      function newReaction(kind, field) {
+        let marker = /databases/$(database)/documents/residents/$(request.auth.uid)/$(kind)/$(reportId);
+        return !exists(marker) && existsAfter(marker)
+               && counterChanged(reportId, field, 1);
+      }
 
-      // Authenticated users can vote (+1 or -1) OR flag (+1), OR admins can edit anything
-      allow update: if request.auth != null
-                    && (
-                      // Vote: only the votes field changes by exactly ±1
-                      (
-                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
-                        && (request.resource.data.votes - resource.data.votes == 1
-                            || request.resource.data.votes - resource.data.votes == -1)
-                      )
-                      // Flag: only the flagCount field changes by exactly +1
-                      || (
-                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['flagCount'])
-                        && request.resource.data.flagCount - resource.data.flagCount == 1
-                      )
-                      // Admin: can update anything
-                      || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-                    );
+      function withdrawnSupport() {
+        let marker = /databases/$(database)/documents/residents/$(request.auth.uid)/support/$(reportId);
+        return exists(marker) && !existsAfter(marker)
+               && counterChanged(reportId, 'votes', -1);
+      }
+
+      allow update: if request.auth != null && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+          && (newReaction('support', 'votes') || withdrawnSupport()))
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['flagCount'])
+          && newReaction('flags', 'flagCount'))
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
 
       // Author or admin can delete
       allow delete: if request.auth != null

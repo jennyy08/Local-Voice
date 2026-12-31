@@ -38,6 +38,12 @@ export default function MapSection(props: any) { // (You can type these props la
             submitError={props.submitError}
             reportForm={props.reportForm}
             setReportForm={props.setReportForm}
+            draftPin={props.draftPin}
+            chooseAddress={props.chooseAddress}
+            locateUser={props.locateUser}
+            locatingUser={props.locatingUser}
+            confirmedPin={props.confirmedPin}
+            setConfirmedPin={props.setConfirmedPin}
             handleReport={props.handleReport}
             photoDataUrl={props.photoDataUrl}
             setPhotoFile={props.setPhotoFile}

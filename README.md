@@ -43,27 +43,28 @@ LocalVoice is a civic-tech web app for Ottawa residents to report local issues, 
 
 ## Deploying Cloud Functions
 
-The moderation function lives in `functions/` and requires Node 20.
+Report publication runs in the existing HTTP function, `moderateContent`.
+Configure the Firebase secret `OPENAI_MOD_KEY` before deploying and verify
+`VITE_MODERATION_FUNCTION_URL` points to that function. Run `npm ci` in
+`functions/`, then run `npm test --prefix functions` from the project root.
+Run `npm test`, `npm run test:rules` and `npm run build` before release.
 
-```bash
-cd functions
-npm install
-npm run build
-cd ..
-firebase deploy --only functions
-```
+Coordinate the release in a submission maintenance window. Compare console rules
+with the local files first and preserve any unrelated live changes. Deploy the
+Firestore and Storage rules first, then the rebuilt function, then the Vercel
+frontend. Older clients cannot submit once the rules change. Refresh the page
+after release. If moderation is unavailable, keep the rules in place.
 
-Set the OpenAI API key as a Firebase secret (never stored in code):
-```bash
-firebase functions:secrets:set OPENAI_MOD_KEY
-```
-
-## Security
-- OpenAI API key stored server-side via Firebase Secrets
-- Cloud Function verifies Firebase ID tokens before processing
-- Firestore rules enforce authentication for all writes
-- Storage rules restrict uploads to image files only (max 10MB)
-- Rate limiting prevents spam (3 reports/day per user)
+## Report publication
+- The server verifies Firebase ID tokens, including guest tokens. Only the
+  function creates reports and writes photos. The client waits for a 201 with a report ID.
+- New reports require an explicit public map pin. The function sends title,
+  description, location text and optional re-encoded photo for moderation.
+  Rejected or unavailable checks leave the draft on the device. No review queue.
+- JPEG, PNG and WebP input is limited to 5 MiB. The server strips metadata
+  and checks the same JPEG it publishes. Existing images are still readable.
+- Daily limits apply per Firebase UID (3 publications, 15 attempts, UTC).
+  Anonymous IDs do not establish unique people.
 
 ## Deploying Rules
 
@@ -131,8 +132,29 @@ VITE_USE_FIREBASE_EMULATORS=true npm run dev
 
 The seed script creates example reports and an emulator-only admin:
 `admin@localvoice.test` / `local-demo-only`. Use it only in the local demo.
-This preview covers timelines/following/admin updates; uploads and AI moderation
-are not part of the demo. The emulator switch is ignored in production builds.
+This preview supports reading and admin updates. To submit in demo mode, start
+the Functions and Storage emulators too. Demo mode always selects the loopback
+function URL, even if a production URL is configured. Production builds ignore
+the emulator switch.
+
+### Private report submission test
+
+Use Node 22, Firebase CLI and Java 21 with dependencies installed in both the
+root and `functions/`. Stop other local Firebase emulators before running this
+test. Provide an authorized moderation credential via the Functions emulator's
+ignored `functions/.secret.local` file (variable `OPENAI_MOD_KEY`). Keep this
+file private and remove it after testing. The test uses synthetic text and a
+generated crossing image, including a threatening fixture to verify rejection.
+It calls the real moderation service and keeps Auth, Firestore, Functions and
+Storage on localhost in the disposable `demo-localvoice` project.
+
+```bash
+LOCALVOICE_LIVE_MODERATION_TEST=true npm run test:submission
+```
+
+The suite verifies anonymous sign-in, rules, rejection without publication,
+the signed-out live feed, image retrieval and EXIF removal, and concurrent
+submissions at the daily limit. It expects an empty, unseeded emulator suite.
 
 ## Civic guidance inside reports
 
@@ -162,3 +184,30 @@ committee participation instructions, Engage Ottawa, budget basics and the budge
 guide, plus Canada.ca’s government responsibilities overview. Budget guide references
 use explanatory material, not draft spending figures. Recheck procedural deadlines
 and links when updating a lesson.
+
+## Resident support and flags
+
+Each Firebase UID can support a report once, withdraw that support, and flag
+the post once. Private records under `residents/{uid}/support/{reportId}` and
+`residents/{uid}/flags/{reportId}` change atomically with their public counters.
+A new anonymous identity has its own history. Treat totals as activity, not
+verified counts of distinct people.
+
+Publish the new rules and frontend in the same maintenance window as report
+submission. Older clients cannot change counters on their own. Existing totals
+are retained as a baseline. Previous activity had no trusted individual records,
+so old votes cannot be withdrawn and previous supporters may support again.
+
+
+## Finding City services before posting
+
+The map starts in Ottawa. Device location is optional and only centres the map.
+Search sends the entered street address to the City’s address locator on demand.
+Selecting a match sets a draft pin. Map clicks use OpenStreetMap Nominatim to
+suggest a label. Changing the pin or label clears public confirmation. The City
+ward lookup sends the selected coordinates to Ottawa only on request. Residents
+can open the category-specific City service and councillor links without posting.
+These links do not file a 311 ticket.
+
+The submission function targets Node 22. Run `npm ci --prefix functions` and
+`npm test --prefix functions` before releasing the runtime change.
