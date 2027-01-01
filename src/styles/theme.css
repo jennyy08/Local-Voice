@@ -175,7 +175,7 @@
 }
 
 /* Report composer */
-#map .lv-field {
+:is(#map, #issues) .lv-field {
   min-height: 42px;
   padding: 9px 12px;
   background: var(--background);
@@ -185,7 +185,7 @@
   font: 400 0.9375rem/1.4 var(--font-sans);
 }
 
-#map .lv-field::placeholder { color: var(--muted-foreground); }
+:is(#map, #issues) .lv-field::placeholder { color: var(--muted-foreground); }
 #map :is(input, textarea, select, button, a):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
@@ -210,6 +210,6 @@
 #map .lv-next { background: transparent; border: 1px solid var(--border); color: var(--muted-foreground); }
 
 @media (max-width: 639px) {
-  #map .lv-field { font-size: 1rem; }
+  :is(#map, #issues) .lv-field { font-size: 1rem; }
   #map .lv-number { width: 24px; height: 24px; }
 }
