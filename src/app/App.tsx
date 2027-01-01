@@ -525,7 +525,6 @@ export default function App() {
 
   const issuesFiledCount = issues.length;
   const resolvedCount = issues.filter((issue) => issue.status === "Resolved").length;
-  const openReportsCount = issues.filter((issue) => issue.status === "Open").length;
   const communitySupportsCount = issues.reduce(
     (total, issue) => total + (Number(issue.votes) || 0),
     0
@@ -565,6 +564,8 @@ export default function App() {
           categoryDivIcon={categoryDivIcon}
           draftPinIcon={draftPinIcon}
           
+          reports={issues}
+          onOpenReport={setSelectedIssue}
           // ReportForm props
           reportSubmitted={reportSubmitted}
           startAnother={() => setReportSubmitted(false)}
@@ -597,8 +598,6 @@ export default function App() {
         setSelectedIssue={setSelectedIssue}
         toggleSavedIssue={toggleSavedIssue}
         handleVote={handleVote}
-        openReportsCount={openReportsCount}
-        communitySupportsCount={communitySupportsCount}
         showSavedOnly={showSavedOnly}
         setShowSavedOnly={setShowSavedOnly}
         followedReports={following.followedReports}

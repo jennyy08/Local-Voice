@@ -1,3 +1,5 @@
+import { nearbyReports } from "../../../lib/reportDiscovery";
+import type { Issue } from "../../../types/issue";
 import LocationTools from "./LocationTools";
 import type { Address, Pin } from "../../../lib/ottawa";
 import { type Dispatch, type SetStateAction } from "react";
@@ -13,6 +15,8 @@ type ReportFormState = {
 };
 
 type ReportFormProps = {
+  reports: Issue[];
+  onOpenReport: (report: Issue) => void;
   draftPin: Pin | null;
   chooseAddress: (place: Address) => void;
   locateUser: () => void;
@@ -42,6 +46,7 @@ export default function ReportForm(props: ReportFormProps) {
     startAnother, clearError,
   } = props;
   const location = reportForm.location;
+  const nearby = draftPin ? nearbyReports(props.reports, draftPin) : [];
   const waiting = location === "Locating address…";
   const ready = !!draftPin && !waiting && !!location.trim();
   const busy = submitting || convertingPhoto;
@@ -61,7 +66,7 @@ export default function ReportForm(props: ReportFormProps) {
     <div role="status" className="flex flex-col justify-center items-start p-6 sm:p-9 gap-4">
       <CheckCircle2 size={36} className="text-accent" />
       <h3 className="font-display text-3xl">Your report is live</h3>
-      <p className="text-sm text-muted-foreground">Neighbours can now see it in Community Reports. For a City response, submit a separate request to Ottawa 311.</p>
+      <p className="text-sm text-muted-foreground">For City service, submit a separate request to Ottawa 311.</p>
       <a href="#issues" className="lv-action px-5">View community reports <ArrowRight size={16}/></a>
       <button type="button" onClick={() => { startAnother(); changeStep(false); }} className="text-sm underline underline-offset-4">Report another issue</button>
     </div>
@@ -82,8 +87,20 @@ export default function ReportForm(props: ReportFormProps) {
         <div className="flex flex-col gap-4 flex-1">
           <div>
             <h3 className="font-display text-[1.65rem] sm:text-3xl leading-tight">Where is the issue?</h3>
-            <p className="text-sm text-muted-foreground mt-1">Tap the map to place a pin or choose an address below.</p>
+            <p className="text-sm text-muted-foreground mt-1">Tap the map or search by address.</p>
           </div>
+          {nearby.length > 0 && (
+            <details className="rounded-lg border border-border bg-secondary px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-semibold">{nearby.length} nearby {nearby.length === 1 ? "report" : "reports"} within 150 m</summary>
+              {nearby.map(({ report, metres }) => (
+                <button type="button" key={report.id} data-report-id={report.id} onClick={() => props.onOpenReport(report)}
+                  className="flex w-full items-center gap-2 border-t border-border mt-2 pt-2 text-left hover:underline">
+                  <span className="truncate">{report.title}</span>
+                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">{Math.round(metres)} m</span>
+                </button>
+              ))}
+            </details>
+          )}
           <LocationTools pin={draftPin} onChoose={chooseAddress}
             onLocate={locateUser} locating={locatingUser} />
           <div className="mt-auto">
@@ -96,7 +113,7 @@ export default function ReportForm(props: ReportFormProps) {
               </div>
             )}
             <p className="text-xs text-muted-foreground mt-2 mb-3">
-              {draftPin ? "Check the public pin. Editing the address won’t move the pin." : "The pin and address will be visible to everyone."}
+              {draftPin ? "Editing the address won’t move the pin." : "The pin and address will be visible to everyone."}
             </p>
             <button type="button" className="lv-action w-full" disabled={!ready || locatingUser}
               onClick={() => changeStep(true)}>Confirm public location <ArrowRight size={17}/></button>
@@ -143,7 +160,10 @@ export default function ReportForm(props: ReportFormProps) {
                 className="absolute inset-0 opacity-0 cursor-pointer w-full" onChange={handlePhotoChange}/>
             </label>}
           </fieldset>
-          <p className="text-xs leading-relaxed text-muted-foreground">Avoid faces and plates. We send your text and photo to OpenAI for review before posting publicly.</p>
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer w-fit underline underline-offset-4">Privacy &amp; review</summary>
+            <p className="mt-2">OpenAI checks text and photos before publication. Keep faces and licence plates out of photos.</p>
+          </details>
           {submitError && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
             <CircleAlert size={17} className="shrink-0 mt-0.5"/><span>{submitError}</span>
           </div>}

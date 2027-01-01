@@ -3,6 +3,7 @@ import { Bell, BellRing, ThumbsUp, ChevronDown } from "lucide-react";
 import { CATEGORY_CONFIG, STATUS_CONFIG } from "../../../data/constants"; 
 import { useEffect, useState } from "react"
  
+import { findReports } from "../../../lib/reportDiscovery";
 import type { Issue } from "../../../types/issue";
 
 type IssuesSectionProps = {
@@ -23,8 +24,6 @@ type IssuesSectionProps = {
   setSelectedIssue: (issue: Issue) => void;
   toggleSavedIssue: (id: string) => void;
   handleVote: (issue: Issue) => void;
-  openReportsCount: number;
-  communitySupportsCount: number;
   showSavedOnly: boolean;
   setShowSavedOnly: (value: boolean) => void;
 };
@@ -40,8 +39,6 @@ export default function IssuesSection({filterCategory,
   setSelectedIssue,
   toggleSavedIssue,
   handleVote,
-  openReportsCount,
-  communitySupportsCount,
   showSavedOnly,
   setShowSavedOnly,
   followedReports,
@@ -52,18 +49,20 @@ export default function IssuesSection({filterCategory,
   unavailableIds,
 }: IssuesSectionProps) {
     const sourceIssues = showSavedOnly ? followedReports : visibleIssues;
-    const displayedIssues = sourceIssues.filter(issue =>
+    const [search, setSearch] = useState("");
+    const [order, setOrder] = useState("newest");
+    const displayedIssues = findReports(sourceIssues.filter(issue =>
       (filterCategory === "All" || issue.category === filterCategory) &&
       (filterStatus === "All" || issue.status === filterStatus)
-    );
-    const [visibleStart, setVisibleStart] = useState(0);
+    ), search, order);
+    const [visibleCount, setVisibleCount] = useState(9);
 
     useEffect(() => {
-      setVisibleStart(0);
-    }, [filterCategory, filterStatus, showSavedOnly, visibleIssues, savedIssueIds]);
+      setVisibleCount(9);
+    }, [filterCategory, filterStatus, showSavedOnly, search, order]);
 
-    const visibleDisplayedIssues = displayedIssues.slice(visibleStart, visibleStart + 9);
-    const hasMoreIssues = visibleStart + 9 < displayedIssues.length;
+    const visibleDisplayedIssues = displayedIssues.slice(0, visibleCount);
+    const hasMoreIssues = visibleCount < displayedIssues.length;
 
     return (
         <section id="issues" className="bg-background py-20 px-4 sm:px-6">
@@ -112,42 +111,43 @@ export default function IssuesSection({filterCategory,
                 </div>
             </div>
 
-            <div className="mb-6 rounded-sm border border-border bg-card/80 p-4 shadow-sm">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                    <p className="text-sm font-semibold text-foreground">Community Activity</p>
-                    <p className="text-xs text-muted-foreground">
-                    Residents have submitted {visibleIssues.length} reports to help improve the community.
-                    </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <div className="rounded-sm border border-border bg-background/70 px-3 py-2 text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground">
-                    <span className="block text-[11px] text-foreground">{openReportsCount} open reports</span>
-                    <span className="block text-[10px]">{communitySupportsCount} community supports</span>
-                    </div>
+            <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                <input type="search" aria-label="Search reports" placeholder="Search issues, streets or landmarks"
+                  className="lv-field min-w-0 col-span-2 sm:col-span-1" value={search}
+                  onChange={event => setSearch(event.target.value)} />
+                <select aria-label="Sort reports" className="lv-field min-w-0" value={order}
+                  onChange={event => setOrder(event.target.value)}>
+                  <option value="newest">Newest first</option>
+                  <option value="support">Most supported</option>
+                  <option value="oldest">Oldest first</option>
+                </select>
                     <button
                     type="button"
                     onClick={() => {
+                      setSearch("");
                       setShowSavedOnly(!showSavedOnly);
                       setFilterCategory("All");
                       setFilterStatus("All");
                     }}
                     aria-pressed={showSavedOnly}
-                    className={`rounded-sm border px-3 py-2 text-xs font-mono uppercase tracking-[0.2em] transition-colors ${
+                    className={`rounded-sm border px-3 py-2 text-xs font-mono uppercase tracking-wide transition-colors ${
                         showSavedOnly
                         ? "border-accent/30 bg-accent/10 text-accent"
                         : "border-border bg-background/70 text-muted-foreground hover:border-foreground/20 hover:text-foreground"
                     }`}
                     >
-                    {showSavedOnly ? "Show all reports" : `Following (${savedIssueIds.length})`}
+                    {showSavedOnly ? "All reports" : `Following (${savedIssueIds.length})`}
                     </button>
-                </div>
-                </div>
             </div>
 
             <div className="mb-6 flex flex-col gap-2 text-sm text-muted-foreground">
-                <p><Bell size={14} className="inline mr-2" />Follow reports to see updates here when you return. Following is saved in this browser; no email or push notifications.</p>
-                {unreadIds.length > 0 && <button type="button" onClick={() => { setShowSavedOnly(true); setFilterCategory("All"); setFilterStatus("All"); }} className="self-start text-accent font-semibold hover:underline">{unreadIds.length} followed {unreadIds.length === 1 ? 'report has' : 'reports have'} new updates →</button>}
+                <div className="flex items-center gap-3 text-xs">
+                  <span role="status">{displayedIssues.length} {displayedIssues.length === 1 ? "report" : "reports"}</span>
+                  {(search || filterCategory !== "All" || filterStatus !== "All") &&
+                    <button type="button" className="underline underline-offset-4"
+                      onClick={() => { setSearch(""); setFilterCategory("All"); setFilterStatus("All"); }}>Clear filters</button>}
+                </div>
+                {unreadIds.length > 0 && <button type="button" onClick={() => { setSearch(""); setShowSavedOnly(true); setFilterCategory("All"); setFilterStatus("All"); }} className="self-start text-accent font-semibold hover:underline">{unreadIds.length} followed {unreadIds.length === 1 ? 'report has' : 'reports have'} new updates →</button>}
                 {storageError && <p role="alert">Your browser could not save your followed reports. They may be lost when you leave.</p>}
                 {followedError && <p role="alert">Some followed reports could not be refreshed. Check your connection and reload to try again.</p>}
                 {showSavedOnly && unavailableIds.map(id => <div key={id} className="flex items-center justify-between gap-3 border border-border p-3 rounded-sm"><span>A followed report is no longer available.</span><button type="button" className="underline" onClick={() => toggleSavedIssue(id)}>Unfollow</button></div>)}
@@ -159,9 +159,7 @@ export default function IssuesSection({filterCategory,
                 </div>
             ) : displayedIssues.length === 0 ? (
                 <div className="rounded-sm border border-dashed border-border bg-card/70 p-8 text-center text-sm text-muted-foreground">
-                {showSavedOnly
-                    ? (savedIssueIds.length ? "No followed reports match these filters. Try another category or status." : "Follow a report to keep up with its progress. Your existing saved reports will appear here too.")
-                    : "No issues match these filters yet. Try a different category or status, or reset the view."}
+                {showSavedOnly && !savedIssueIds.length ? "Follow a report to see it here." : "No matching reports."}
                 </div>
             ) : (
                 <>
@@ -207,6 +205,7 @@ export default function IssuesSection({filterCategory,
                     <h3 className="font-semibold text-card-foreground text-sm leading-snug mb-2 group-hover:text-accent transition-colors">
                         {issue.title}
                     </h3>
+                    {issue.location && <p className="truncate text-xs text-muted-foreground mb-1">{issue.location}</p>}
                     <p className="text-xs text-muted-foreground leading-relaxed mb-4 line-clamp-2">{issue.description}</p>
 
                     <div className="flex items-center justify-between pt-3 border-t border-border gap-2">
@@ -254,7 +253,7 @@ export default function IssuesSection({filterCategory,
                     <div className="mt-6 flex justify-center">
                         <button
                             type="button"
-                            onClick={() => setVisibleStart((start) => start + 9)}
+                            onClick={() => setVisibleCount((count) => count + 9)}
                             className="rounded-sm border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-foreground/20 hover:bg-background"
                         >
                             Show more

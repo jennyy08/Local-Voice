@@ -10,7 +10,7 @@ export default function MapSection(props: React.ComponentProps<typeof MapView> &
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="report-heading" className="font-display text-3xl sm:text-4xl tracking-tight">Report an issue</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Share a public post with neighbours. For City service, contact Ottawa 311 directly.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Posts are public. Contact Ottawa 311 separately for service.</p>
           </div>
           <a href="tel:911" className="inline-flex items-center gap-2 text-sm font-medium">
             <Phone size={15}/>Immediate danger? <span className="underline underline-offset-4">Call 911</span>
@@ -36,6 +36,8 @@ export default function MapSection(props: React.ComponentProps<typeof MapView> &
               />
             </div>
             <ReportForm
+              reports={props.reports}
+              onOpenReport={props.onOpenReport}
               startAnother={props.startAnother}
               clearError={props.clearError}
               reportSubmitted={props.reportSubmitted}

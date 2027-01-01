@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, type Dispatch, type SetStateAction } from "react";
 import { X, Bell, BellRing, ThumbsUp, ImageOff, Share2 } from "lucide-react";
 import { CATEGORY_CONFIG, STATUS_CONFIG } from "../../../data/constants";
+import { requestText } from "../../../lib/reportDiscovery";
 import { shareReport } from "../../../lib/share";
 
 import type { Issue } from "../../../types/issue";
@@ -40,6 +41,7 @@ export default function IssueModal ({
     handleFlag,
 }: IssueModalProps) {
     const [photoFailed, setPhotoFailed] = useState(false);
+    const [copyStatus, setCopyStatus] = useState<"ready" | "copied" | "manual">("ready");
     const leavingForLearn = useRef(false);
 
 
@@ -62,7 +64,8 @@ export default function IssueModal ({
         <Dialog.Content
           onCloseAutoFocus={event => {
             if (leavingForLearn.current) { event.preventDefault(); onLearn(); return; }
-            const trigger = document.querySelector<HTMLElement>(`[data-report-id="${CSS.escape(modalIssue.id)}"]`);
+            const trigger = Array.from(document.querySelectorAll<HTMLElement>(`[data-report-id="${CSS.escape(modalIssue.id)}"]`))
+              .find(element => element.getClientRects().length > 0);
             if (trigger) { event.preventDefault(); trigger.focus(); }
           }}
           aria-describedby="report-description" className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[2001] bg-card border border-border rounded-sm shadow-2xl w-[calc(100%-2rem)] max-w-lg max-h-[85dvh] overflow-y-auto">
@@ -180,7 +183,22 @@ export default function IssueModal ({
                 </button>
             </div>
 
-            <p className="mt-3 text-xs text-muted-foreground">{savedIssueIds.includes(modalIssue.id) ? "Following in this browser. New updates will be highlighted in your Following list." : "Follow to see new updates when you return on this browser."}</p>
+            {savedIssueIds.includes(modalIssue.id) && <p className="mt-2 text-xs text-muted-foreground">Following on this browser.</p>}
+            <div className="mt-3 text-sm">
+              <button type="button" className="font-semibold underline underline-offset-4"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(requestText(modalIssue));
+                    setCopyStatus("copied");
+                  } catch {
+                    setCopyStatus("manual");
+                  }
+                }}>Copy details for Ottawa 311</button>
+              <span role="status" className="ml-2 text-xs">{copyStatus === "copied" && "Copied"}</span>
+              {copyStatus === "manual" && <textarea aria-label="Select and copy report details" readOnly
+                onFocus={event => event.target.select()} rows={5} className="w-full mt-2 border border-border rounded p-2 bg-background"
+                value={requestText(modalIssue)} />}
+            </div>
             <CivicNextSteps category={modalIssue.category} status={modalIssue.status} onLearn={() => {
               leavingForLearn.current = true;
               setSelectedIssue(null);
